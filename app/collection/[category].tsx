@@ -1,5 +1,5 @@
+import React, { useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
-import ShoppingCart from '../../assets/images/bag.png';
 import {
   View,
   Text,
@@ -7,206 +7,201 @@ import {
   FlatList,
   Image,
   Pressable,
+  TextInput,
+  ViewStyle,
+  TextStyle,
+  ImageStyle,
 } from 'react-native';
-import { Link } from 'expo-router';
+import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useCartStore } from '../../store/cartStore';
-import { router } from 'expo-router';
-import { useWishlistStore } from '../../store/wishlistStore';
+import ProductCard from '../components/ProductCard';
 
 const PRODUCTS_BY_CATEGORY = {
-  electronics: [
+  capacitor: [
     {
       id: 1,
-      name: 'Premium Wireless Headphones',
-      brand: 'SoundTech',
-      price: 299.99,
+      name: 'Capacitor (1 uf)',
+      price: 1000,
       image:
-        'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&q=80',
+        'https://images.unsplash.com/photo-1583394838336-acd977736f90?w=400&q=80',
+    },
+    {
+      id: 2,
+      name: 'Capacitor (2 uf)',
+      price: 20000,
+      image:
+        'https://images.unsplash.com/photo-1583394838336-acd977736f90?w=400&q=80',
+    },
+    {
+      id: 3,
+      name: 'Capacitor (2.5 uf)',
+      price: 20000,
+      image:
+        'https://images.unsplash.com/photo-1583394838336-acd977736f90?w=400&q=80',
     },
     {
       id: 4,
-      name: 'Smart Watch Pro',
-      brand: 'TechWear',
-      price: 249.99,
+      name: 'Capacitor (4 uf)',
+      price: 20000,
       image:
-        'https://images.unsplash.com/photo-1546868871-7041f2a55e12?w=800&q=80',
+        'https://images.unsplash.com/photo-1583394838336-acd977736f90?w=400&q=80',
     },
-  ],
-  fashion: [
     {
-      id: 2,
-      name: 'Modern Minimalist Watch',
-      brand: 'TimeStyle',
-      price: 199.99,
+      id: 5,
+      name: 'Capacitor (10 uf)',
+      price: 25000,
       image:
-        'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&q=80',
+        'https://images.unsplash.com/photo-1583394838336-acd977736f90?w=400&q=80',
     },
     {
       id: 6,
-      name: 'Leather Wallet',
-      brand: 'LuxLeather',
-      price: 79.99,
+      name: 'Capacitor (22 uf)',
+      price: 30000,
       image:
-        'https://images.unsplash.com/photo-1627123424574-724758594e93?w=800&q=80',
+        'https://images.unsplash.com/photo-1583394838336-acd977736f90?w=400&q=80',
+    },
+    {
+      id: 7,
+      name: 'Capacitor (47 uf)',
+      price: 35000,
+      image:
+        'https://images.unsplash.com/photo-1583394838336-acd977736f90?w=400&q=80',
+    },
+    {
+      id: 8,
+      name: 'Capacitor (100 uf)',
+      price: 40000,
+      image:
+        'https://images.unsplash.com/photo-1583394838336-acd977736f90?w=400&q=80',
     },
   ],
-
-  beauty: [
+  'diy-decoration-kits': [
     {
-      id: 3,
-      name: 'Designer Sunglasses',
-      brand: 'VisionStyle',
-      price: 159.99,
+      id: 9,
+      name: 'LED Strip Kit',
+      price: 15000,
       image:
-        'https://images.unsplash.com/photo-1572635196237-14b3f281503f?w=800&q=80',
+        'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400&q=80',
     },
     {
-      id: 11,
-      name: 'Luxury Perfume',
-      brand: 'Essence',
-      price: 189.99,
+      id: 10,
+      name: 'Arduino Starter Kit',
+      price: 45000,
       image:
-        'https://images.unsplash.com/photo-1541643600914-78b084683601?w=800&q=80',
+        'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400&q=80',
+    },
+  ],
+  electronics: [
+    {
+      id: 11,
+      name: 'Smart Sensors',
+      price: 35000,
+      image:
+        'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400&q=80',
+    },
+    {
+      id: 12,
+      name: 'Motor Controller',
+      price: 55000,
+      image:
+        'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400&q=80',
     },
   ],
 };
 
 const CATEGORY_TITLES = {
+  capacitor: 'Capacitor များ',
+  'diy-decoration-kits': 'D.I.Y အလှဆင် Kits များ',
   electronics: 'Electronics',
-  fashion: 'Fashion',
-  beauty: 'Beauty',
 };
 
 export default function Collection() {
-  const { addItem: toggleWishlist, isInWishlist } = useWishlistStore();
-  const handleProductPress = (productId: number) => {
-    router.push(`/cart`);
-  };
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filteredProducts, setFilteredProducts] = useState<any[]>([]);
 
   const { category } = useLocalSearchParams<{
     category: keyof typeof PRODUCTS_BY_CATEGORY;
   }>();
+
   const products = PRODUCTS_BY_CATEGORY[category] || [];
   const title = CATEGORY_TITLES[category] || 'Collection';
-  const addItem = useCartStore((state) => state.addItem);
+
+  React.useEffect(() => {
+    setFilteredProducts(products);
+  }, [products]);
+
+  const handleSearch = (query: string) => {
+    setSearchQuery(query);
+    if (query.trim() === '') {
+      setFilteredProducts(products);
+    } else {
+      const filtered = products.filter((product) =>
+        product.name.toLowerCase().includes(query.toLowerCase())
+      );
+      setFilteredProducts(filtered);
+    }
+  };
+
+  const handleProductPress = (productId: number) => {
+    router.push(`/product/${productId}`);
+  };
+
+  const renderProduct = ({ item }: { item: (typeof products)[0] }) => (
+    <View style={styles.productItem as ViewStyle}>
+      <ProductCard
+        id={item.id}
+        name={item.name}
+        price={item.price}
+        image={item.image}
+        onPress={handleProductPress}
+      />
+    </View>
+  );
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <Link href=".." asChild>
-          <Pressable style={styles.backButton}>
-            <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
-          </Pressable>
-        </Link>
-        <Text style={styles.headerTitle}>{title}</Text>
-        <View style={styles.placeholder} />
+    <SafeAreaView style={styles.container as ViewStyle}>
+      {/* Header */}
+      <View style={styles.header as ViewStyle}>
+        <Pressable
+          style={styles.backButton as ViewStyle}
+          onPress={() => router.back()}
+        >
+          <Ionicons name="arrow-back" size={24} color="#000000" />
+        </Pressable>
+        <Text style={styles.headerTitle as TextStyle}>{title}</Text>
+        <Text style={styles.productCount as TextStyle}>
+          ပစ္စည်း {filteredProducts.length} ခု
+        </Text>
       </View>
 
-      <View style={styles.productsGrid as ViewStyle}>
-        {products.map((product) => (
-          <View key={product.id} style={styles.productCard as ViewStyle}>
-            <Pressable
-              style={styles.productCardContent as ViewStyle}
-              onPress={() => handleProductPress(product.id)}
-            >
-              <View style={styles.productImageContainer as ViewStyle}>
-                <Image
-                  source={{ uri: product.image }}
-                  style={styles.productImage as ImageStyle}
-                />
-                <Pressable
-                  style={[
-                    styles.wishlistButton as ViewStyle,
-                    isInWishlist(product.id) &&
-                      (styles.wishlistButtonActive as ViewStyle),
-                  ]}
-                  onPress={(e) => {
-                    e.stopPropagation();
-                    toggleWishlist(product);
-                  }}
-                >
-                  <Ionicons
-                    name={isInWishlist(product.id) ? 'heart' : 'heart-outline'}
-                    size={20}
-                    color={isInWishlist(product.id) ? '#FF3B30' : '#000000'}
-                  />
-                </Pressable>
-              </View>
-              <View style={styles.productInfo as ViewStyle}>
-                <Text style={styles.brandName as TextStyle}>
-                  {product.brand}
-                </Text>
-                <Text style={styles.productName as TextStyle} numberOfLines={2}>
-                  {product.name}
-                </Text>
-                <Text style={styles.productPrice as TextStyle}>
-                  {product.price.toLocaleString()} MMK
-                </Text>
-              </View>
-            </Pressable>
-            <Pressable
-              style={({ pressed }) => [
-                styles.addButton as ViewStyle,
-                { opacity: pressed ? 0.7 : 1 }, // Change opacity when pressed for feedback
-              ]}
-              onPress={(e) => {
-                e.stopPropagation();
-                handleProductPress(product.id);
-                addItem(product);
-              }}
-              android_ripple={{ color: '#ddd' }} // Set ripple color for Android
-            >
-              <Image source={ShoppingCart} style={{ width: 20, height: 20 }} />
-              <Text style={styles.addButtonText as TextStyle}>Add</Text>
-            </Pressable>
-          </View>
-        ))}
+      {/* Search Section */}
+      <View style={styles.searchSection as ViewStyle}>
+        <View style={styles.searchBar as ViewStyle}>
+          <Ionicons name="search" size={20} color="#666666" />
+          <TextInput
+            style={styles.searchInput as TextStyle}
+            placeholder={`${title} တွေ ရှာမယ်`}
+            placeholderTextColor="#666666"
+            value={searchQuery}
+            onChangeText={handleSearch}
+          />
+        </View>
+        <Text style={styles.searchHint as TextStyle}>
+          * မိမိရှာလိုတဲ့ ပစ္စည်း အမျိုးအစားရဲ့ နာမည် (သို့) စကားလုံး အချို့ကို
+          ရိုက်ပြီးရှာနိုင်ပါတယ်
+        </Text>
       </View>
 
-      {/* <FlatList
-        data={products}
-        numColumns={2}
-        contentContainerStyle={styles.productGrid}
+      {/* Products Grid */}
+      <FlatList
+        data={filteredProducts}
+        renderItem={renderProduct}
         keyExtractor={(item) => item.id.toString()}
-        renderItem={({ item }) => (
-          <Pressable onPress={() => handleProductPress(item.id)}>
-            <View style={styles.productCard}>
-              <Link href={`/product/${item.id}`} asChild>
-                <Pressable style={styles.productImageContainer}>
-                  <Image
-                    source={{ uri: item.image }}
-                    style={styles.productImage}
-                  />
-                  <View style={styles.wishlistButton}>
-                    <Ionicons name="heart-outline" size={20} color="#000000" />
-                  </View>
-                </Pressable>
-              </Link>
-              <View style={styles.productInfo}>
-                <Text style={styles.brandName}>{item.brand}</Text>
-                <Text style={styles.productName} numberOfLines={2}>
-                  {item.name}
-                </Text>
-                <Text style={styles.productPrice}>
-                  {item.price.toLocaleString()} MMK
-                </Text>
-                <Pressable
-                  style={styles.addButton}
-                  onPress={() => addItem(item)}
-                >
-                  <Image
-                    source={ShoppingCart}
-                    style={{ width: 20, height: 20 }}
-                  />
-                  <Text style={styles.addButtonText}>Add</Text>
-                </Pressable>
-              </View>
-            </View>
-          </Pressable>
-        )}
-      /> */}
+        numColumns={2}
+        contentContainerStyle={styles.productsGrid as ViewStyle}
+        showsVerticalScrollIndicator={false}
+      />
     </SafeAreaView>
   );
 }
@@ -214,110 +209,64 @@ export default function Collection() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingHorizontal: 16,
-    backgroundColor: '#000000',
-  },
+    backgroundColor: '#FFFFFF',
+  } as ViewStyle,
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: 20,
     paddingVertical: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#1A1A1A',
-  },
+    borderBottomColor: '#E5E5E5',
+  } as ViewStyle,
   backButton: {
-    padding: 0,
-  },
+    padding: 4,
+  } as ViewStyle,
   headerTitle: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: 'bold',
-    color: '#FFFFFF',
-  },
-  placeholder: {
-    width: 40,
-  },
-  productsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  } as ViewStyle,
-  productCard: {
-    width: '48%',
-    height: 380,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    overflow: 'hidden',
-  } as ViewStyle,
-  productCardContent: {
+    color: '#000000',
     flex: 1,
-  } as ViewStyle,
-  productImageContainer: {
-    position: 'relative',
-    aspectRatio: 1,
-  } as ViewStyle,
-  productImage: {
-    width: '100%',
-    height: '100%',
-  } as ImageStyle,
-  wishlistButton: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  } as ViewStyle,
-  wishlistButtonActive: {
-    backgroundColor: '#FFF0F0',
-  } as ViewStyle,
-  productInfo: {
-    padding: 12,
-  } as ViewStyle,
-  brandName: {
-    fontSize: 14,
-    color: 'red',
-    marginBottom: 10,
-  } as TextStyle,
-  productName: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: '#000000',
-    marginBottom: 8,
-    height: 44,
-  } as TextStyle,
-  productPrice: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#000000',
-    marginBottom: 12,
     textAlign: 'center',
   } as TextStyle,
-  addButton: {
-    marginLeft: 12,
-    marginRight: 12,
-    marginBottom: 12,
+  productCount: {
+    fontSize: 14,
+    color: '#666666',
+    minWidth: 80,
+    textAlign: 'right',
+  } as TextStyle,
+  searchSection: {
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+  } as ViewStyle,
+  searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    borderColor: 'gray',
-    borderWidth: 1,
-    borderStyle: 'solid',
-    backgroundColor: '#FFFFFF',
-    padding: 12,
-    borderRadius: 30,
+    backgroundColor: '#F5F5F5',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    marginBottom: 8,
   } as ViewStyle,
-  addButtonText: {
-    fontSize: 14,
-    marginLeft: 4,
-    fontWeight: '600',
+  searchInput: {
+    flex: 1,
+    marginLeft: 12,
+    fontSize: 16,
     color: '#000000',
-  },
+  } as TextStyle,
+  searchHint: {
+    color: '#999999',
+    fontSize: 12,
+    lineHeight: 16,
+  } as TextStyle,
+  productsGrid: {
+    paddingHorizontal: 20,
+    paddingBottom: 20,
+  } as ViewStyle,
+  productItem: {
+    flex: 1,
+    marginHorizontal: 8,
+    marginBottom: 16,
+  } as ViewStyle,
 });
