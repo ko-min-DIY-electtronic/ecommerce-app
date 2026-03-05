@@ -7,6 +7,7 @@ import {
   FlatList,
   Pressable,
 } from 'react-native';
+// import { FlashList } from '@shopify/flash-list';
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -78,6 +79,9 @@ export default function Collection() {
           stockQuantity: item.stockQuantity,
           description: item.description,
           category: item.category,
+          isDiscounted: item.isDiscounted,
+          discountPercentage: item.discountPercentage,
+          tags: item.tags,
         }));
         setProducts(transformedProducts);
       } else {
@@ -114,6 +118,9 @@ export default function Collection() {
         name={item.name}
         price={item.price}
         image={item.image}
+        isDiscounted={item.isDiscounted}
+        discountPercentage={item.discountPercentage}
+        tags={item.tags}
         onPress={() => handleProductPress(item.productCode)}
       />
     </View>
