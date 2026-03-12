@@ -10,7 +10,9 @@ import {
   Alert,
   StyleSheet,
   ActivityIndicator,
+  Image,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -172,26 +174,8 @@ export default function Chat() {
     setSending(true);
 
     try {
-      // Optimistically add the message to local state
-      // const optimisticMessage = {
-      //   _id: Date.now().toString(),
-      //   message: text,
-      //   senderModel: 'User',
-      //   senderId: {
-      //     _id: user?._id,
-      //     userName: user?.userName || 'You',
-      //   },
-      //   createdAt: new Date().toISOString(),
-      // };
-
-      // Always send via HTTP POST
       const response = await sendMessage(text);
-
       if (response.success) {
-        console.log('Message sent:', response.data);
-
-        // If we don't have a conversationId yet, get it from response
-        // (the useEffect on conversationId will handle join & listen)
         if (!conversationId && response.data.conversation?._id) {
           setConversationId(response.data.conversation._id);
         }
@@ -204,7 +188,61 @@ export default function Chat() {
     } finally {
       setSending(false);
     }
-  }, [input, sending, conversationId, user]);
+  }, [input, sending, conversationId]);
+
+  const handlePickImage = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('Permission Denied', 'Sorry, we need camera roll permissions to make this work!');
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: false,
+      quality: 1,
+    });
+
+    if (!result.canceled) {
+      const asset = result.assets[0];
+      await handleSendImage(asset);
+    }
+  };
+
+  const handleSendImage = async (asset) => {
+    if (sending) return;
+    setSending(true);
+
+    try {
+      const formData = new FormData();
+
+      const filename = asset.uri.split('/').pop();
+      const match = /\.(\w+)$/.exec(filename || '');
+      const type = match ? `image/${match[1]}` : `image`;
+
+      formData.append('message', {
+        uri: asset.uri,
+        name: filename,
+        type: type,
+      });
+
+      const response = await sendMessage(formData);
+
+      if (response.success) {
+        console.log('Image sent successfully');
+        if (!conversationId && response.data.conversation?._id) {
+          setConversationId(response.data.conversation._id);
+        }
+      } else {
+        Alert.alert('Error', 'Failed to send image');
+      }
+    } catch (error) {
+      console.error('Error sending image:', error);
+      Alert.alert('Error', 'Failed to send image');
+    } finally {
+      setSending(false);
+    }
+  };
 
   // ── Helper Functions ───────────────────────────────────────────────────
   const formatTime = (dateString) => {
@@ -361,16 +399,24 @@ export default function Chat() {
                           : styles.adminBubble,
                       ]}
                     >
-                      <Text
-                        style={[
-                          styles.messageText,
-                          isUserMessage(message)
-                            ? styles.userMessageText
-                            : styles.adminMessageText,
-                        ]}
-                      >
-                        {message.message}
-                      </Text>
+                      {message.messageType === 'image' ? (
+                        <Image
+                          source={{ uri: message.message }}
+                          style={styles.chatImage}
+                          resizeMode="cover"
+                        />
+                      ) : (
+                        <Text
+                          style={[
+                            styles.messageText,
+                            isUserMessage(message)
+                              ? styles.userMessageText
+                              : styles.adminMessageText,
+                          ]}
+                        >
+                          {message.message}
+                        </Text>
+                      )}
                     </View>
                   </Pressable>
 
@@ -403,6 +449,13 @@ export default function Chat() {
           ]}
         >
           <View style={styles.inputRow}>
+            <Pressable
+              onPress={handlePickImage}
+              disabled={sending}
+              style={styles.attachButton}
+            >
+              <Ionicons name="image-outline" size={24} color="#6B7280" />
+            </Pressable>
             <TextInput
               value={input}
               onChangeText={setInput}
@@ -552,6 +605,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 20,
+    overflow: 'hidden',
+  },
+  chatImage: {
+    width: 250,
+    height: 250,
+    borderRadius: 12,
   },
   userBubble: {
     backgroundColor: '#3B82F6',
@@ -598,7 +657,16 @@ const styles = StyleSheet.create({
   inputRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: 10,
+    gap: 8,
+  },
+  attachButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F3F4F6',
+    marginBottom: 2,
   },
   textInput: {
     flex: 1,
