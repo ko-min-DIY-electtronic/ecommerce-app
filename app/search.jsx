@@ -128,7 +128,7 @@ export default function Search() {
         isDiscounted={item.isDiscounted}
         discountPercentage={item.discountPercentage}
         tags={item.tags}
-        onPress={handleProductPress}
+        onPress={() => handleProductPress(item.productCode || item._id)}
       />
     </View>
   );

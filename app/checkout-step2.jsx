@@ -29,20 +29,29 @@ export default function CheckoutStep2() {
   const deliveryZone = checkoutData?.addressInfo?.deliveryZone;
 
   const getDelidata = async () => {
-    const response = await getDeliveries();
-    // console.log("response", response);
-    if (response.status === 'success') {
-      const deliveryData = response.data.find(
-        (delivery) => delivery._id === deliveryZone,
-      );
-      if (deliveryData) {
-        setDeliveryData(deliveryData);
+    try {
+      const response = await getDeliveries();
+      // console.log("response", response);
+      if (response.status === 'success') {
+        const matchedDelivery = response.data.find(
+          (delivery) => delivery._id === deliveryZone,
+        );
+        if (matchedDelivery) {
+          setDeliveryData(matchedDelivery);
+        } else {
+          setModalMessage('ပို့ဆောင်ရေး နယ်မြေ အချက်အလက်များကို ရှာမတွေ့ပါ။');
+          setShowErrorModal(true);
+        }
       } else {
-        setModalMessage('ပို့ဆောင်ရေး နယ်မြေ အချက်အလက်များကို ရှာမတွေ့ပါ။');
+        setModalMessage(response.message);
         setShowErrorModal(true);
       }
-    } else {
-      setModalMessage(response.message);
+    } catch (error) {
+      console.error('Error fetching deliveries:', error);
+      setModalMessage(
+        error?.message ||
+          'ပို့ဆောင်ရေး အချက်အလက်များကို ရယူရာတွင် အမှားအယွင်းရှိနေပါသည်။',
+      );
       setShowErrorModal(true);
     }
   };
@@ -61,10 +70,10 @@ export default function CheckoutStep2() {
     0,
   );
 
-  // Calculate shipping fee (example: MMK 3,000)
-  const shippingFee = deliveryData?.shippingFee || 0;
+  // Calculate shipping fee from deliveryData.deliveryFee
+  const shippingFee = deliveryData?.deliveryFee || 0;
 
-  // Calculate overweight charge (example: MMK 500 per incremental KG over 2KG)
+  // Calculate overweight charge (per incremental KG over 2KG)
   const overweightCharge =
     totalWeight > 2
       ? Math.ceil(totalWeight - 2) * (deliveryData?.additionalWeightCharge || 0)
@@ -88,19 +97,9 @@ export default function CheckoutStep2() {
     // Save order summary
     setOrderSummary({
       subtotal: getTotalPrice(),
-      shippingFee: deliveryData?.deliveryFee || 0,
-      overweightCharge:
-        totalWeight > 2
-          ? Math.ceil(totalWeight - 2) *
-            (deliveryData?.additionalWeightCharge || 0)
-          : 0,
-      grandTotal:
-        getTotalPrice() +
-        deliveryData?.deliveryFee +
-        (totalWeight > 2
-          ? Math.ceil(totalWeight - 2) *
-            (deliveryData?.additionalWeightCharge || 0)
-          : 0),
+      shippingFee,
+      overweightCharge,
+      grandTotal,
       totalWeight,
     });
   };
@@ -164,7 +163,7 @@ export default function CheckoutStep2() {
             <View style={styles.summaryRow}>
               <Text style={styles.summaryLabel}>ပို့ဆောင်ခ</Text>
               <Text style={styles.summaryValue}>
-                MMK {deliveryData?.deliveryFee?.toLocaleString() || '0'}
+                MMK {shippingFee.toLocaleString()}
               </Text>
             </View>
 
@@ -177,12 +176,7 @@ export default function CheckoutStep2() {
                   </Text>
                 </View>
                 <Text style={styles.summaryValue}>
-                  MMK{' '}
-                  {(totalWeight > 2
-                    ? Math.ceil(totalWeight - 2) *
-                      (deliveryData?.additionalWeightCharge || 0)
-                    : 0
-                  ).toLocaleString()}
+                  MMK {overweightCharge.toLocaleString()}
                 </Text>
               </View>
             )}
@@ -190,15 +184,7 @@ export default function CheckoutStep2() {
             <View style={[styles.summaryRow, styles.grandTotalRow]}>
               <Text style={styles.grandTotalLabel}>စုစုပေါင်း</Text>
               <Text style={styles.grandTotalValue}>
-                MMK{' '}
-                {(
-                  getTotalPrice() +
-                  deliveryData?.deliveryFee +
-                  (totalWeight > 2
-                    ? Math.ceil(totalWeight - 2) *
-                      (deliveryData?.additionalWeightCharge || 0)
-                    : 0)
-                ).toLocaleString()}
+                MMK {grandTotal.toLocaleString()}
               </Text>
             </View>
           </View>

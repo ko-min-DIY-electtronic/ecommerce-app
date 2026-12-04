@@ -82,17 +82,18 @@ export default function OrderHistory() {
     applyDateFilter(start, end);
   };
 
+  const sumOrderAmounts = (orderList) =>
+    orderList.reduce(
+      (sum, order) => sum + (order.finalAmount ?? order.totalAmount ?? 0),
+      0,
+    );
+
   const applyDateFilter = (start, end) => {
     if (!start && !end) {
       // Show all orders
       setOrders(allOrders);
       setTotalOrders(allOrders.length);
-      // console.log("allOrders", allOrders);
-      const total = allOrders.reduce(
-        (sum, order) => sum + (order.finalAmount || 0),
-        0,
-      );
-      setTotalAmount(total);
+      setTotalAmount(sumOrderAmounts(allOrders));
       return;
     }
 
@@ -112,11 +113,7 @@ export default function OrderHistory() {
 
     setOrders(filtered);
     setTotalOrders(filtered.length);
-    const total = filtered.reduce(
-      (sum, order) => sum + (order.totalAmount || 0),
-      0,
-    );
-    setTotalAmount(total);
+    setTotalAmount(sumOrderAmounts(filtered));
   };
 
   const handleApplyFilter = () => {
@@ -130,11 +127,7 @@ export default function OrderHistory() {
     setSelectedFilter('all');
     setOrders(allOrders);
     setTotalOrders(allOrders.length);
-    const total = allOrders.reduce(
-      (sum, order) => sum + (order.totalAmount || 0),
-      0,
-    );
-    setTotalAmount(total);
+    setTotalAmount(sumOrderAmounts(allOrders));
     setShowDateFilter(false);
   };
 
@@ -148,8 +141,12 @@ export default function OrderHistory() {
   };
 
   const showDatePicker = (type) => {
-    // For simplicity, using Alert with date input
-    // In a real app, you'd use a proper date picker library
+    if (Platform.OS !== 'ios') {
+      Alert.alert('အသိပေးချက်', 'အမြန်ရွေးချယ်မှုများကို အသုံးပြုပါ။');
+      return;
+    }
+
+    // For simplicity, using Alert with date input on iOS
     Alert.prompt(
       type === 'start' ? 'စတင်ရက် ရွေးချယ်ပါ' : 'အဆုံးရက် ရွေးချယ်ပါ',
       'ရက်စွဲ (DD/MM/YYYY)',
@@ -309,7 +306,7 @@ export default function OrderHistory() {
       if (response.success) {
         // console.log('response', response);
         const filterOrder = response.data.orders.filter(
-          (order) => order.status !== 'pending' || order.status !== 'cancelled',
+          (order) => order.status !== 'pending' && order.status !== 'cancelled',
         );
         // console.log('filterOrder', filterOrder);
         const orders = filterOrder || [];
@@ -320,11 +317,7 @@ export default function OrderHistory() {
         setOrders(orders);
         setTotalOrders(count);
 
-        const total = orders.reduce(
-          (sum, order) => sum + (order.finalAmount || 0),
-          0,
-        );
-        setTotalAmount(total);
+        setTotalAmount(sumOrderAmounts(orders));
       } else {
         setError(
           response.message || 'အော်ဒါ မှတ်တမ်း ရယူရာတွင် အမှား ဖြစ်ပွားပါသည်',

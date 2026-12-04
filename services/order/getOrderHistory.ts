@@ -1,5 +1,5 @@
 import api from '../api';
-import { getAuthToken } from '../user/userProfile';
+import { getStoredAuthToken } from '../auth/authStorage';
 
 export interface OrderHistoryResponse {
   success: boolean;
@@ -22,7 +22,7 @@ export interface Order {
 export const getOrderHistory = async (): Promise<OrderHistoryResponse> => {
   try {
     // Check if token exists before making the request
-    const token = await getAuthToken();
+    const token = await getStoredAuthToken();
     if (!token) {
       throw new Error('Authentication required. Please login again.');
     }

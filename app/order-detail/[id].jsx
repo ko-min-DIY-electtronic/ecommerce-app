@@ -13,6 +13,55 @@ import PageHeader from '../components/PageHeader';
 import colors from '../../constants/colors';
 import { getOrderDetail } from '../../services/order/getOrderDetail';
 
+const getDiscountedPrice = (price, percentage) =>
+  price * (1 - (percentage || 0) / 100);
+
+const parseFiniteNumber = (value) => {
+  if (value == null || value === '') return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+};
+
+const computeOrderSummary = (orderData) => {
+  const products = Array.isArray(orderData?.products) ? orderData.products : [];
+  const productsSubtotal = products.reduce((sum, product) => {
+    const unitPrice = Number(product?.unitPrice) || 0;
+    const quantity = Number(product?.quantity) || 0;
+    const price = product?.isDiscounted
+      ? getDiscountedPrice(unitPrice, product?.discountPercentage)
+      : unitPrice;
+    return sum + price * quantity;
+  }, 0);
+
+  const parsedSubTotal = parseFiniteNumber(
+    orderData?.subTotal ?? orderData?.subtotal,
+  );
+  const displaySubTotal = parsedSubTotal ?? productsSubtotal;
+
+  const baseDeliveryFee =
+    parseFiniteNumber(orderData?.delivery?.baseDeliveryFee) ?? 0;
+  const calculatedDeliveryFee =
+    parseFiniteNumber(orderData?.delivery?.calculatedDeliveryFee) ??
+    baseDeliveryFee;
+  const totalWeight = parseFiniteNumber(orderData?.delivery?.totalWeight) ?? 0;
+  const overweightFee = Math.max(0, calculatedDeliveryFee - baseDeliveryFee);
+
+  const parsedFinalAmount = parseFiniteNumber(
+    orderData?.finalAmount ?? orderData?.totalAmount,
+  );
+  const finalAmount =
+    parsedFinalAmount ?? displaySubTotal + calculatedDeliveryFee;
+
+  return {
+    products,
+    displaySubTotal,
+    baseDeliveryFee,
+    totalWeight,
+    overweightFee,
+    finalAmount,
+  };
+};
+
 export default function OrderDetail() {
   const { id } = useLocalSearchParams();
   const [loading, setLoading] = useState(true);
@@ -85,7 +134,9 @@ export default function OrderDetail() {
 
   // Format date
   const formatDate = (dateString) => {
+    if (!dateString) return '';
     const date = new Date(dateString);
+    if (Number.isNaN(date.getTime())) return '';
     return date.toLocaleDateString('en-GB', {
       day: '2-digit',
       month: '2-digit',
@@ -93,35 +144,21 @@ export default function OrderDetail() {
     });
   };
 
-  // Calculate subtotal from products (original calculation)
-  const originalSubtotal = orderData.products.reduce(
-    (sum, product) => sum + product.unitPrice * product.quantity,
-    0,
-  );
+  const {
+    products,
+    displaySubTotal,
+    baseDeliveryFee,
+    totalWeight,
+    overweightFee,
+    finalAmount,
+  } = computeOrderSummary(orderData);
 
-  // Calculate discounted subtotal for products
-  const discountedProductsSubtotal =
-    orderData.subTotal != null
-      ? orderData.subTotal
-      : orderData.products.reduce((sum, product) => {
-          const price = product.isDiscounted
-            ? product.unitPrice * (1 - (product.discountPercentage || 0) / 100)
-            : product.unitPrice;
-          return sum + price * product.quantity;
-        }, 0);
-
-  // Total discount = (Original price - Discounted price) + Order-level discount
-  const totalDiscount =
-    originalSubtotal - discountedProductsSubtotal + (orderData.discount || 0);
-
-  const getDiscountedPrice = (price, percentage) => {
-    return price * (1 - (percentage || 0) / 100);
-  };
+  const orderDateTitle = formatDate(orderData.createdAt);
 
   return (
     <SafeAreaView style={styles.container}>
       <PageHeader
-        title={`${formatDate(orderData.createdAt)} မှ အော်ဒါ`}
+        title={orderDateTitle ? `${orderDateTitle} မှ အော်ဒါ` : 'အော်ဒါ အသေးစိတ်'}
         sticky={false}
         showBackButton={true}
         // subcomponent={false}
@@ -166,51 +203,51 @@ export default function OrderDetail() {
           <Text style={styles.sectionTitle}>ဝယ်ယူထားသောပစ္စည်းများ</Text>
 
           <View style={styles.itemsList}>
-            {orderData.products.map((product) => (
-              <View key={product.stockId} style={styles.itemRow}>
-                <View style={styles.itemQuantity}>
-                  <Text style={styles.itemQuantityText}>
-                    {product.quantity} ခု
-                  </Text>
-                </View>
-                <View style={styles.itemDetails}>
-                  <Text style={styles.itemName}>{product.name}</Text>
-                  {product.isDiscounted && (
-                    <View style={styles.discountBadge}>
-                      <Text style={styles.discountBadgeText}>
-                        -{product.discountPercentage}%
-                      </Text>
-                    </View>
-                  )}
-                </View>
-                <View style={styles.priceContainer}>
-                  {product.isDiscounted ? (
-                    <>
-                      <Text style={styles.originalPrice}>
-                        MMK{' '}
-                        {(
-                          product.unitPrice * product.quantity
-                        ).toLocaleString()}
-                      </Text>
-                      <Text style={styles.itemPrice}>
-                        MMK{' '}
-                        {(
-                          getDiscountedPrice(
-                            product.unitPrice,
-                            product.discountPercentage,
-                          ) * product.quantity
-                        ).toLocaleString()}
-                      </Text>
-                    </>
-                  ) : (
-                    <Text style={styles.itemPrice}>
-                      MMK{' '}
-                      {(product.unitPrice * product.quantity).toLocaleString()}
+            {products.map((product, index) => {
+              const unitPrice = Number(product?.unitPrice) || 0;
+              const quantity = Number(product?.quantity) || 0;
+              return (
+                <View key={product.stockId || index} style={styles.itemRow}>
+                  <View style={styles.itemQuantity}>
+                    <Text style={styles.itemQuantityText}>
+                      {quantity} ခု
                     </Text>
-                  )}
+                  </View>
+                  <View style={styles.itemDetails}>
+                    <Text style={styles.itemName}>{product.name}</Text>
+                    {product.isDiscounted && (
+                      <View style={styles.discountBadge}>
+                        <Text style={styles.discountBadgeText}>
+                          -{product.discountPercentage}%
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                  <View style={styles.priceContainer}>
+                    {product.isDiscounted ? (
+                      <>
+                        <Text style={styles.originalPrice}>
+                          MMK {(unitPrice * quantity).toLocaleString()}
+                        </Text>
+                        <Text style={styles.itemPrice}>
+                          MMK{' '}
+                          {(
+                            getDiscountedPrice(
+                              unitPrice,
+                              product.discountPercentage,
+                            ) * quantity
+                          ).toLocaleString()}
+                        </Text>
+                      </>
+                    ) : (
+                      <Text style={styles.itemPrice}>
+                        MMK {(unitPrice * quantity).toLocaleString()}
+                      </Text>
+                    )}
+                  </View>
                 </View>
-              </View>
-            ))}
+              );
+            })}
           </View>
         </View>
 
@@ -222,49 +259,36 @@ export default function OrderDetail() {
             <View style={styles.summaryRow}>
               <Text style={styles.summaryLabel}>စုစုပေါင်း</Text>
               <Text style={styles.summaryValue}>
-                MMK {orderData.subTotal.toLocaleString()}
+                MMK {displaySubTotal.toLocaleString()}
               </Text>
             </View>
 
             <View style={styles.summaryRow}>
               <Text style={styles.summaryLabel}>ပို့ဆောင်ခ</Text>
               <Text style={styles.summaryValue}>
-                MMK {orderData.delivery.baseDeliveryFee.toLocaleString()}
+                MMK {baseDeliveryFee.toLocaleString()}
               </Text>
             </View>
 
-            {orderData.delivery.totalWeight > 2 && (
+            {totalWeight > 2 && (
               <View style={styles.summaryRow}>
                 <Text style={styles.summaryLabel}>အပိုဝန်ဆောင်ခ</Text>
                 <View style={styles.overweightDetails}>
                   <Text style={styles.summaryValue}>
-                    MMK{' '}
-                    {(
-                      orderData.delivery.calculatedDeliveryFee -
-                      orderData.delivery.baseDeliveryFee
-                    ).toLocaleString()}
+                    MMK {overweightFee.toLocaleString()}
                   </Text>
                   <Text style={styles.overweightNote}>
-                    စုစုပေါင်း အလေးချိန်: {orderData.delivery.totalWeight}{' '}
-                    {orderData.products[0]?.weightUnit || 'kg'}
+                    စုစုပေါင်း အလေးချိန်: {totalWeight}{' '}
+                    {products[0]?.weightUnit || 'kg'}
                   </Text>
                 </View>
               </View>
             )}
 
-            {/* {totalDiscount > 0 && (
-                            <View style={styles.summaryRow}>
-                                <Text style={styles.summaryLabel}>လျှော့စျေး</Text>
-                                <Text style={[styles.summaryValue, { color: colors.error.main }]}>
-                                    - MMK {totalDiscount.toLocaleString()}
-                                </Text>
-                            </View>
-                        )} */}
-
             <View style={[styles.summaryRow, styles.totalRow]}>
               <Text style={styles.totalLabel}>စုစုပေါင်း</Text>
               <Text style={styles.totalValue}>
-                MMK {orderData.finalAmount.toLocaleString()}
+                MMK {finalAmount.toLocaleString()}
               </Text>
             </View>
           </View>
@@ -302,6 +326,7 @@ export default function OrderDetail() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: colors.background.primary,
   },
   loadingContainer: {
     flex: 1,
@@ -393,7 +418,7 @@ const styles = StyleSheet.create({
   },
   itemsList: {
     borderRadius: 8,
-    paddingY: 16,
+    paddingVertical: 16,
   },
   itemRow: {
     flexDirection: 'row',
@@ -466,6 +491,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     paddingVertical: 8,
+    gap: 12,
   },
   overweightDetails: {
     alignItems: 'flex-end',
@@ -474,11 +500,14 @@ const styles = StyleSheet.create({
   summaryLabel: {
     fontSize: 14,
     color: '#666666',
+    flexShrink: 1,
   },
   summaryValue: {
     fontSize: 14,
     color: '#000000',
     fontWeight: '500',
+    flexShrink: 1,
+    textAlign: 'right',
   },
   overweightNote: {
     fontSize: 12,
@@ -496,11 +525,14 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold',
     color: '#000000',
+    flexShrink: 1,
   },
   totalValue: {
     fontSize: 16,
     fontWeight: 'bold',
     color: '#000000',
+    flexShrink: 1,
+    textAlign: 'right',
   },
   buttonContainer: {
     flexDirection: 'row',

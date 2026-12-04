@@ -15,12 +15,13 @@ import { useState, useEffect } from 'react';
 import EvilIcons from '@expo/vector-icons/EvilIcons';
 import addAddress from '../services/user/addAddress';
 import updateAddress from '../services/user/updateAddress';
-import { getUserProfile } from '../services/user/userProfile';
+import { useAuthStore } from '../store/authStore';
 import Toast from 'react-native-toast-message';
 import { getDeliveries } from '../services/delivery/getDeliveries';
 import PageHeader from './components/PageHeader';
 
 export default function AddAddress() {
+  const { user } = useAuthStore();
   const params = useLocalSearchParams();
   const addressData = params.addressData
     ? JSON.parse(params.addressData)
@@ -173,14 +174,12 @@ export default function AddAddress() {
         }
       } else {
         // Add new address
-        const userProfile = await getUserProfile();
-        // console.log(userProfile);
-        if (!userProfile?.user?._id) {
+        if (!user?._id) {
           throw new Error('User not found');
         }
 
         const newAddressData = {
-          userId: userProfile.user._id,
+          userId: user._id,
           note: addressName.trim(),
           address: exactAddress.trim(),
           city: selectedCity,

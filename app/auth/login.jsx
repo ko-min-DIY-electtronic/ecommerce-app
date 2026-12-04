@@ -48,26 +48,24 @@ export default function LoginScreen() {
       // console.log('response', response);
 
       if (response.success) {
-        // console.log('Login response data:', response.data);
+        const loginToken =
+          response.data?.data?.token || response.data?.token;
+        const loginUser = response.data?.data?.user || response.data?.user;
 
-        if (
-          !response.data ||
-          !response.data.data.token ||
-          !response.data.data.user
-        ) {
+        if (!loginToken || !loginUser) {
           Alert.alert('Error', 'Invalid response data received from server');
           return;
         }
 
-        login(
+        await login(
           {
-            _id: response.data.data.user._id,
-            userName: response.data.data.user.userName,
-            phoneNumber: response.data.data.user.phoneNumber,
-            isVerified: response.data.data.user.isVerified,
-            role: response.data.data.user.role,
+            _id: loginUser._id,
+            userName: loginUser.userName,
+            phoneNumber: loginUser.phoneNumber,
+            isVerified: loginUser.isVerified,
+            role: loginUser.role,
           },
-          response.data.data.token,
+          loginToken,
         );
 
         // Navigate directly to home page without showing success alert

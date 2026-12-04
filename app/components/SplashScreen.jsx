@@ -1,19 +1,22 @@
 import React, { useEffect } from 'react';
-import { View, StyleSheet, Image, Text, Dimensions } from 'react-native';
+import {
+  View,
+  StyleSheet,
+  Image,
+  Text,
+  useWindowDimensions,
+} from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
   withSequence,
-  withDelay,
   Easing,
   FadeIn,
   FadeOut,
 } from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
-import colors from '../../constants/colors';
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+const LOGO_ASPECT_RATIO = 392 / 304;
 
 /**
  * Splash Screen Component with Animations
@@ -26,15 +29,14 @@ export default function SplashScreen({
   duration = 3000,
   onFinish,
 }) {
+  const { width: screenWidth } = useWindowDimensions();
+  const logoWidth = Math.min(Math.max(screenWidth - 40, 200), 360);
+  const logoHeight = Math.round(logoWidth / LOGO_ASPECT_RATIO);
+
   const logoScale = useSharedValue(0.5);
   const logoOpacity = useSharedValue(0);
-  const textOpacity = useSharedValue(0);
-  const textTranslateY = useSharedValue(30);
-  const welcomeOpacity = useSharedValue(0);
-  const welcomeTranslateY = useSharedValue(20);
 
   useEffect(() => {
-    // Start animations
     logoScale.value = withSequence(
       withTiming(1.1, {
         duration: 800,
@@ -51,39 +53,6 @@ export default function SplashScreen({
       easing: Easing.out(Easing.ease),
     });
 
-    textOpacity.value = withDelay(
-      600,
-      withTiming(1, {
-        duration: 800,
-        easing: Easing.out(Easing.ease),
-      })
-    );
-
-    textTranslateY.value = withDelay(
-      600,
-      withTiming(0, {
-        duration: 800,
-        easing: Easing.out(Easing.ease),
-      })
-    );
-
-    welcomeOpacity.value = withDelay(
-      1200,
-      withTiming(1, {
-        duration: 600,
-        easing: Easing.out(Easing.ease),
-      })
-    );
-
-    welcomeTranslateY.value = withDelay(
-      1200,
-      withTiming(0, {
-        duration: 600,
-        easing: Easing.out(Easing.ease),
-      })
-    );
-
-    // Hide splash after duration
     const timer = setTimeout(() => {
       if (onFinish) {
         onFinish();
@@ -91,26 +60,12 @@ export default function SplashScreen({
     }, duration);
 
     return () => clearTimeout(timer);
-  }, [duration, onFinish]);
+  }, [duration, onFinish, logoScale, logoOpacity]);
 
   const logoAnimatedStyle = useAnimatedStyle(() => {
     return {
       transform: [{ scale: logoScale.value }],
       opacity: logoOpacity.value,
-    };
-  });
-
-  const textAnimatedStyle = useAnimatedStyle(() => {
-    return {
-      opacity: textOpacity.value,
-      transform: [{ translateY: textTranslateY.value }],
-    };
-  });
-
-  const welcomeAnimatedStyle = useAnimatedStyle(() => {
-    return {
-      opacity: welcomeOpacity.value,
-      transform: [{ translateY: welcomeTranslateY.value }],
     };
   });
 
@@ -120,10 +75,7 @@ export default function SplashScreen({
       exiting={FadeOut.duration(300)}
       style={styles.container}
     >
-      <LinearGradient
-        colors={['#ffffff', '#ffffff', '#ffffff']}
-        style={styles.gradient}
-      >
+      <View style={styles.background}>
         {/* Top right "Please wait" text */}
         <Animated.View
           entering={FadeIn.delay(500).duration(400)}
@@ -137,44 +89,25 @@ export default function SplashScreen({
           {logoSource && (
             <Image
               source={logoSource}
-              style={styles.logo}
+              style={{ width: logoWidth, height: logoHeight }}
               resizeMode="contain"
             />
           )}
         </Animated.View>
-
-        {/* Store Address */}
-        {/* <Animated.View style={[styles.addressContainer, textAnimatedStyle]}>
-          <Text style={styles.addressText}>
-            ဆိုင်လိပ်စာ - မဟာဗန္ဓုလလမ်း, အလယ် ဘလောက်, ရန်ကုန်
-          </Text>
-        </Animated.View> */}
-
-        {/* Welcome Text */}
-        {/* <Animated.View style={[styles.welcomeContainer, welcomeAnimatedStyle]}>
-          <Text style={styles.storeName}>Ko Min D.I.Y Store</Text>
-          <Text style={styles.welcomeText}>မှကြိုဆိုပါတယ်ခင်ဗျ</Text>
-        </Animated.View> */}
-      </LinearGradient>
+      </View>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-    width: SCREEN_WIDTH,
-    height: SCREEN_HEIGHT,
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
+    ...StyleSheet.absoluteFillObject,
     zIndex: 9999,
   },
-  gradient: {
+  background: {
     flex: 1,
     width: '100%',
+    backgroundColor: '#ffffff',
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 20,
@@ -193,43 +126,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 30,
-  },
-  logo: {
-    width: 400,
-    height: 400,
-  },
-  addressContainer: {
-    alignItems: 'center',
-    marginTop: 20,
-    paddingHorizontal: 20,
-  },
-  addressText: {
-    fontSize: 14,
-    color: '#FFFFFF',
-    textAlign: 'center',
-    fontFamily: 'NotoSansMyanmar-Regular',
-    lineHeight: 22,
-  },
-  welcomeContainer: {
-    position: 'absolute',
-    bottom: 80,
-    alignItems: 'center',
-    width: '100%',
-  },
-  storeName: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#000000',
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-    borderRadius: 8,
-    marginBottom: 12,
-    fontFamily: 'NotoSansMyanmar-Regular',
-  },
-  welcomeText: {
-    fontSize: 18,
-    color: '#FFFFFF',
-    fontFamily: 'NotoSansMyanmar-Regular',
   },
 });

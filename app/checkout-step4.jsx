@@ -42,13 +42,20 @@ export default function CheckoutStep4() {
 
 
   const handleCreateOrder = async () => {
-    let deliveryZone = addressInfo.deliveryZone;
+    const deliveryZone = addressInfo?.deliveryZone;
     if (!user) {
       Alert.alert('Error', 'User not authenticated');
       return;
     }
 
-    if (!contactInfo || !addressInfo || !orderItems.length || !deliveryZone) {
+    if (
+      !contactInfo ||
+      !addressInfo ||
+      !orderItems.length ||
+      !orderSummary ||
+      !paymentInfo?.selectedMethod ||
+      !deliveryZone
+    ) {
       setModalMessage('အော်ဒါတင်ရန် လိုအပ်သော အချက်အလက်များ မပြည့်စုံသေးပါ။');
       setShowErrorModal(true);
       return;
@@ -134,7 +141,10 @@ export default function CheckoutStep4() {
       Toast.show({
         type: 'info',
         text1: 'Info',
-        text2: error.response.data.message,
+        text2:
+          error?.response?.data?.message ||
+          error?.message ||
+          'အော်ဒါတင်ရာတွင် အမှားဖြစ်ပွားပါသည်',
       });
     }
   };
@@ -315,17 +325,17 @@ export default function CheckoutStep4() {
                 {paymentInfo?.paymentType === 'cash' && (
                   <MaterialCommunityIcons name="currency-usd" size={16} color={colors.text.primary} />
                 )}
-                <Text style={styles.paymentMethodValue}>
-                  {selectedPaymentMethod === 'cash-on-delivery' ? 'ငွေသား' : (
-                    <View style={styles.kpayIconContainer}>
-                      <Image
-                        source={require('../assets/images/kpay.png')}
-                        style={styles.kpayIcon}
-                        resizeMode="contain"
-                      />
-                    </View>
-                  )}
-                </Text>
+                {selectedPaymentMethod === 'cash-on-delivery' ? (
+                  <Text style={styles.paymentMethodValue}>ငွေသား</Text>
+                ) : (
+                  <View style={styles.kpayIconContainer}>
+                    <Image
+                      source={require('../assets/images/kpay.png')}
+                      style={styles.kpayIcon}
+                      resizeMode="contain"
+                    />
+                  </View>
+                )}
               </View>
             </View>
           </View>

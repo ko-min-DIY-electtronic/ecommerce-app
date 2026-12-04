@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -16,45 +16,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
-import {
-  getUserProfile,
-  // updateUserProfile,
-} from '../services/user/userProfile';
 import { useAuthStore } from '../store/authStore';
 import { verifyPassword } from '../services/user/verifyPassword';
 
 export default function AccountDetail() {
-  const [userProfile, setUserProfile] = useState(null);
-  const [loading, setLoading] = useState(true);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [passwordLoading, setPasswordLoading] = useState(false);
   const [passwordError, setPasswordError] = useState(false);
-  const { setPasswordChangeToken } = useAuthStore();
-
-  useEffect(() => {
-    const loadUserProfile = async () => {
-      try {
-        const profile = await getUserProfile();
-        // console.log('profile', profile);
-        if (profile) {
-          setUserProfile(profile);
-        } else {
-          // If no profile found, show default values
-          setUserProfile(null);
-        }
-      } catch (error) {
-        console.error('Error loading user profile:', error);
-        // Don't show alert for missing profile, just set to null
-        setUserProfile(null);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadUserProfile();
-  }, []);
+  const { user, setPasswordChangeToken } = useAuthStore();
 
   const handleEditName = () => {
     router.push('/update-username');
@@ -90,8 +61,9 @@ export default function AccountDetail() {
       return;
     }
 
+    setPasswordLoading(true);
     try {
-      const phoneNumber = userProfile?.user?.phoneNumber;
+      const phoneNumber = user?.phoneNumber;
       const response = await verifyPassword(
         phoneNumber,
         currentPassword.trim()
@@ -121,23 +93,6 @@ export default function AccountDetail() {
     setShowPassword(!showPassword);
   };
 
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.header}>
-          <Pressable style={styles.backButton} onPress={() => router.push('/profile')}>
-            <Ionicons name="arrow-back" size={24} color="#000000" />
-          </Pressable>
-          <Text style={styles.headerTitle}>မိမိအကောင့် အသေးစိတ်</Text>
-          <View style={styles.placeholder} />
-        </View>
-        <View style={styles.loadingContainer}>
-          <Text style={styles.loadingText}>Loading...</Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
@@ -159,7 +114,7 @@ export default function AccountDetail() {
                 </View>
                 <View>
                   <Text style={styles.value}>
-                    {userProfile?.user?.userName || 'Guest User'}
+                    {user?.userName || 'Guest User'}
                   </Text>
                 </View>
               </View>
@@ -179,7 +134,7 @@ export default function AccountDetail() {
               </View>
               <View>
                 <Text style={styles.value}>
-                  {userProfile?.user?.phoneNumber || 'Not provided'}
+                  {user?.phoneNumber || 'Not provided'}
                 </Text>
               </View>
             </View>
@@ -258,7 +213,7 @@ export default function AccountDetail() {
                         ]}
                       >
                         <TextInput
-                          style={[styles.modalPasswordInput, passwordError]}
+                          style={styles.modalPasswordInput}
                           value={currentPassword}
                           onChangeText={(text) => {
                             setCurrentPassword(text);

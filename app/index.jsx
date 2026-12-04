@@ -1,72 +1,69 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { router, usePathname } from 'expo-router';
 import { useAuthStore } from '../store/authStore';
 import { View } from 'react-native';
 import SplashScreen from './components/SplashScreen';
 
 export default function Index() {
-  // console.log('welcome to komin-diy - Entry Point');
-  const { isAuthenticated, initializeAuth, token } = useAuthStore();
+  const { isHydrated, initializeAuth } = useAuthStore();
   const pathname = usePathname();
   const hasNavigated = useRef(false);
+  const hasInitialized = useRef(false);
   const [isInitialized, setIsInitialized] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
   const [splashFinished, setSplashFinished] = useState(false);
-  const [isTokenValid, setIsTokenValid] = useState(true);
+  const [authResult, setAuthResult] = useState({
+    authenticated: false,
+    reason: 'guest',
+  });
 
-  // Initialize auth on mount
+  // Initialize auth after Zustand rehydrates from storage
   useEffect(() => {
+    if (!isHydrated || hasInitialized.current) return;
+    hasInitialized.current = true;
+
     const init = async () => {
       try {
         if (typeof window !== 'undefined') {
           window.frameworkReady?.();
         }
-        const isValid = await initializeAuth();
-        setIsTokenValid(isValid);
-        setIsInitialized(true);
+        const result = await initializeAuth();
+        setAuthResult(result);
       } catch (error) {
         console.error('Error initializing auth in index:', error);
-        setIsInitialized(true); // Still proceed even if there's an error
+      } finally {
+        setIsInitialized(true);
       }
     };
-    init();
-  }, [initializeAuth]);
 
-  // Handle splash screen finish
-  const handleSplashFinish = () => {
+    init();
+  }, [isHydrated, initializeAuth]);
+
+  const handleSplashFinish = useCallback(() => {
     setShowSplash(false);
     setSplashFinished(true);
-  };
+  }, []);
 
   // Navigate after splash finishes and auth is initialized
   useEffect(() => {
-    // Wait for both initialization and splash to complete
     if (!isInitialized || !splashFinished) return;
-
-    // Prevent multiple navigations
     if (hasNavigated.current) return;
 
-    // Check if already on a different route (prevent infinite redirects)
     if (pathname !== '/') {
       hasNavigated.current = true;
       return;
     }
 
-    // Small delay to ensure navigation is ready
     const timer = setTimeout(() => {
       if (hasNavigated.current) return;
-
       hasNavigated.current = true;
 
-      // If token was invalid, redirect to login
-      if (!isTokenValid) {
+      if (authResult.reason === 'expired') {
         router.replace('/auth/login');
         return;
       }
 
-      // Navigate based on authentication status
-      // Check token directly to be more reliable
-      if (token || isAuthenticated) {
+      if (authResult.authenticated) {
         router.replace('/(tabs)');
       } else {
         router.replace('/auth/onboarding');
@@ -74,16 +71,8 @@ export default function Index() {
     }, 200);
 
     return () => clearTimeout(timer);
-  }, [
-    isInitialized,
-    splashFinished,
-    isAuthenticated,
-    token,
-    pathname,
-    isTokenValid,
-  ]);
+  }, [isInitialized, splashFinished, authResult, pathname]);
 
-  // Show splash screen while initializing or before navigation
   if (showSplash) {
     return (
       <SplashScreen
@@ -94,6 +83,5 @@ export default function Index() {
     );
   }
 
-  // Show empty view while navigating (splash is hidden but navigation hasn't completed yet)
   return <View style={{ flex: 1 }} />;
 }
