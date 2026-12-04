@@ -83,7 +83,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 8,
     left: 8,
-    backgroundColor: colors.error || '#FF3B30',
+    backgroundColor: colors.error.main,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 12,

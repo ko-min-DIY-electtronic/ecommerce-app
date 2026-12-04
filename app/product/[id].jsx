@@ -27,8 +27,8 @@ export default function ProductDetail() {
   const insets = useSafeAreaInsets();
   const headerHeight = 56 + insets.top; // Approximate header height (padding + content + safe area)
   const addItem = useCartStore((state) => state.addItem);
+  const updateQuantity = useCartStore((state) => state.updateQuantity);
   const [quantity, setQuantity] = useState(0);
-  const [selectedQuantity, setSelectedQuantity] = useState(0);
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -63,17 +63,21 @@ export default function ProductDetail() {
     }
   }, [id]);
 
+  const existingCartItem = items.find(
+    (item) =>
+      item.productCode === id || (product && item.id === product._id),
+  );
+
   useEffect(() => {
-    if (items.find((item) => item.productCode === id)) {
-      setQuantity(items.find((item) => item.productCode === id).quantity);
+    if (existingCartItem) {
+      setQuantity(existingCartItem.quantity);
     }
-  }, [items, id]);
+  }, [existingCartItem]);
 
   const handleQuantityChange = (change) => {
     const newQuantity = quantity + change;
     if (newQuantity >= 0 && product && newQuantity <= product.stockQuantity) {
       setQuantity(newQuantity);
-      setSelectedQuantity((prev) => prev + change);
     }
   };
 
@@ -84,21 +88,25 @@ export default function ProductDetail() {
         // Simulate a brief delay to show the loading modal
         await new Promise((resolve) => setTimeout(resolve, 100));
 
-        addItem(
-          {
-            id: product._id,
-            productCode: product.productCode,
-            name: product.name,
-            image: product.images?.[0]?.url || '',
-            retailUnitPrice: product.isDiscounted
-              ? product.retailUnitPrice -
-                product.retailUnitPrice * (product.discountPercentage / 100)
-              : product.retailUnitPrice,
-            wholeSale: product.wholeSale || [],
-            unitWeight: product.unitWeight || 0,
-          },
-          selectedQuantity,
-        );
+        if (existingCartItem) {
+          updateQuantity(existingCartItem.id, quantity);
+        } else {
+          addItem(
+            {
+              id: product._id,
+              productCode: product.productCode,
+              name: product.name,
+              image: product.images?.[0]?.url || '',
+              retailUnitPrice: product.isDiscounted
+                ? product.retailUnitPrice -
+                  product.retailUnitPrice * (product.discountPercentage / 100)
+                : product.retailUnitPrice,
+              wholeSale: product.wholeSale || [],
+              unitWeight: product.unitWeight || 0,
+            },
+            quantity,
+          );
+        }
 
         // Show success modal instead of direct navigation
         setShowSuccessModal(true);
@@ -653,7 +661,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 16,
     left: 16,
-    backgroundColor: colors.error || '#FF3B30',
+    backgroundColor: colors.error.main,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 16,

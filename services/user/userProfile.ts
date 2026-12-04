@@ -1,4 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  clearStoredAuthToken,
+  getStoredAuthToken,
+  readLegacyUserProfile,
+  setStoredAuthToken,
+} from '../auth/authStorage';
 
 export interface User {
   _id: string;
@@ -13,12 +19,10 @@ export interface UserProfile {
   user: User;
 }
 
-const USER_PROFILE_KEY = 'userProfile';
-const AUTH_TOKEN_KEY = 'authToken';
+const AUTH_STORAGE_KEY = 'auth-storage';
 
 export const saveUserProfile = async (profile: UserProfile): Promise<void> => {
   try {
-    // Validate profile data
     if (!profile) {
       throw new Error('Profile data is required');
     }
@@ -31,8 +35,7 @@ export const saveUserProfile = async (profile: UserProfile): Promise<void> => {
       throw new Error('User data is required');
     }
 
-    await AsyncStorage.setItem(USER_PROFILE_KEY, JSON.stringify(profile));
-    await AsyncStorage.setItem(AUTH_TOKEN_KEY, profile.token);
+    await setStoredAuthToken(profile.token);
   } catch (error) {
     console.error('Error saving user profile:', error);
     throw error;
@@ -41,8 +44,24 @@ export const saveUserProfile = async (profile: UserProfile): Promise<void> => {
 
 export const getUserProfile = async (): Promise<UserProfile | null> => {
   try {
-    const profile = await AsyncStorage.getItem(USER_PROFILE_KEY);
-    return profile ? JSON.parse(profile) : null;
+    const token = await getStoredAuthToken();
+    if (!token) return null;
+
+    const rawAuthStorage = await AsyncStorage.getItem(AUTH_STORAGE_KEY);
+    if (rawAuthStorage) {
+      const parsed = JSON.parse(rawAuthStorage);
+      const user = parsed?.state?.user;
+      if (user) {
+        return { token, user };
+      }
+    }
+
+    const legacy = await readLegacyUserProfile();
+    if (legacy?.user) {
+      return { token, user: legacy.user };
+    }
+
+    return null;
   } catch (error) {
     console.error('Error getting user profile:', error);
     return null;
@@ -50,35 +69,24 @@ export const getUserProfile = async (): Promise<UserProfile | null> => {
 };
 
 export const getAuthToken = async (): Promise<string | null> => {
-  try {
-    return await AsyncStorage.getItem(AUTH_TOKEN_KEY);
-  } catch (error) {
-    console.error('Error getting auth token:', error);
-    return null;
-  }
+  return getStoredAuthToken();
 };
 
 export const clearUserProfile = async (): Promise<void> => {
-  try {
-    await AsyncStorage.removeItem(USER_PROFILE_KEY);
-    await AsyncStorage.removeItem(AUTH_TOKEN_KEY);
-  } catch (error) {
-    console.error('Error clearing user profile:', error);
-    throw error;
-  }
+  await clearStoredAuthToken();
 };
 
 export const updateUserProfile = async (
   updates: Partial<User>
 ): Promise<void> => {
   try {
-    const profile = await getUserProfile();
-    if (profile) {
-      const updatedProfile = {
-        ...profile,
-        user: { ...profile.user, ...updates },
-      };
-      await saveUserProfile(updatedProfile);
+    const rawAuthStorage = await AsyncStorage.getItem(AUTH_STORAGE_KEY);
+    if (!rawAuthStorage) return;
+
+    const parsed = JSON.parse(rawAuthStorage);
+    if (parsed?.state?.user) {
+      parsed.state.user = { ...parsed.state.user, ...updates };
+      await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(parsed));
     }
   } catch (error) {
     console.error('Error updating user profile:', error);

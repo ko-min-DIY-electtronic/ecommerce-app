@@ -12,7 +12,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useState, useEffect, useCallback } from 'react';
 import { getUserAddresses } from '../services/user/getUserAddresses';
-import { getUserProfile } from '../services/user/userProfile';
 import deleteAddress from '../services/user/deleteAddress';
 import PageHeader from './components/PageHeader';
 

@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { Stack } from 'expo-router';
+import { useEffect, useRef } from 'react';
+import { router, Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import Toast from 'react-native-toast-message';
@@ -8,6 +8,10 @@ import { Easing } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { toastConfig } from '../services/utils/toastConfig';
+import { registerUnauthorizedRedirect } from '../store/authStore';
+
+// Keep native splash screen visible until fonts finish loading
+SplashScreen.preventAutoHideAsync().catch(console.error);
 
 // --- Configuration Constants ---
 
@@ -73,13 +77,29 @@ const TAB_BAR_OPTIONS = {
 // --- Root Layout Component ---
 
 export default function RootLayout() {
+  const pathname = usePathname();
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
+
   const [fontsLoaded, fontError] = useFonts({
     'NotoSansMyanmar-Regular': require('../assets/fonts/NotoSansMyanmar-Regular.ttf'),
   });
 
   useEffect(() => {
-    // Prevent the splash screen from auto-hiding while loading fonts
-    SplashScreen.preventAutoHideAsync().catch(console.error);
+    registerUnauthorizedRedirect(() => {
+      Toast.show({
+        type: 'info',
+        text1: 'Session Expired',
+        text2: 'အကောင့်သက်တမ်းကုန်ဆုံးသွားပါသဖြင့် ပြန်လည်ဝင်ရောက်ပေးပါ။',
+      });
+      if (!pathnameRef.current?.startsWith('/auth')) {
+        router.replace('/auth/login');
+      }
+    });
+
+    return () => {
+      registerUnauthorizedRedirect(null);
+    };
   }, []);
 
   useEffect(() => {

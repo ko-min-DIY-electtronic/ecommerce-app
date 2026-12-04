@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/komin.jpg",
     "splash": {
-      "image": "./assets/images/splashicon.png",
+      "image": "./assets/images/splash-native.png",
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
@@ -28,6 +28,21 @@
     "plugins": [
       "expo-router",
       "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-native.png",
+          "imageWidth": 280,
+          "resizeMode": "contain",
+          "backgroundColor": "#ffffff"
+        }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": true
+        }
+      ],
       [
         "expo-audio",
         {

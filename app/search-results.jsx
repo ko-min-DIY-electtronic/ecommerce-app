@@ -4,6 +4,7 @@ import {
   StyleSheet,
   FlatList,
   ActivityIndicator,
+  TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -96,7 +97,7 @@ export default function SearchResults() {
     <SafeAreaView style={styles.container}>
       <PageHeader title="ကိုက်ညီသော ပစ္စည်းများ" showBackButton={true} sticky={true} />
 
-      <View style={{ paddingTop: headerHeight }}>
+      <View style={{ paddingTop: headerHeight, flex: 1 }}>
         {error ? (
           <View style={styles.errorContainer}>
             <Ionicons name="alert-circle-outline" size={60} color="#FF3B30" />

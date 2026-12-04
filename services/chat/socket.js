@@ -1,5 +1,5 @@
 import { io } from 'socket.io-client';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getStoredAuthToken } from '../auth/authStorage';
 
 const SOCKET_URL = 'https://api.komindiystore.com';
 
@@ -16,7 +16,7 @@ export const getSocket = () => {
 };
 
 export const connectSocket = async () => {
-    const token = await AsyncStorage.getItem('authToken');
+    const token = await getStoredAuthToken();
     const sock = getSocket();
 
     if (token) {

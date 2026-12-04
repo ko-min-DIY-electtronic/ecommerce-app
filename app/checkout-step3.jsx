@@ -85,16 +85,12 @@ export default function CheckoutStep3() {
             return;
           } else if (codStatus && !kpayStatus) {
             // Only COD enabled - force selection to COD
-            if (selectedPaymentMethod !== 'cash-on-delivery') {
-              setSelectedPaymentMethod('cash-on-delivery');
-              setSelectedPaymentType('cash');
-            }
+            setSelectedPaymentMethod('cash-on-delivery');
+            setSelectedPaymentType('cash');
           } else if (!codStatus && kpayStatus) {
             // Only KPay enabled - force selection to KPay
-            if (selectedPaymentMethod !== 'k-pay') {
-              setSelectedPaymentMethod('k-pay');
-              setSelectedPaymentType('kpay');
-            }
+            setSelectedPaymentMethod('k-pay');
+            setSelectedPaymentType('kpay');
           }
           // When both are enabled, allow manual selection (no forced change)
         }
@@ -111,7 +107,7 @@ export default function CheckoutStep3() {
     // Run both checks in parallel
     checkBanStatus();
     checkCODStatus();
-  }, [user?._id, selectedPaymentMethod]);
+  }, [user?._id]);
 
   const paymentMethods = [
     ...(codEnabled
@@ -379,7 +375,22 @@ export default function CheckoutStep3() {
             try {
               setIsCheckingUser(true);
               const profileResponse = await getUserProfileById(user._id);
-              // Proceed if not banned
+              const banned = Boolean(profileResponse?.data?.user?.isBanned);
+              if (banned) {
+                setIsBanned(true);
+                if (selectedPaymentMethod === 'cash-on-delivery') {
+                  setSelectedPaymentMethod('k-pay');
+                  setSelectedPaymentType('kpay');
+                  Alert.alert(
+                    'အသိပေးချက်',
+                    'သင်၏ အကောင့်အား ပိတ်ထားသောကြောင့် "အိမ်အရောက်ငွေချေ" နည်းလမ်းအား အသုံးပြု၍ မရနိုင်ပါ။',
+                  );
+                  setIsCheckingUser(false);
+                  return;
+                }
+              }
+
+              // Proceed if allowed
               await saveStep3Data();
               router.push('/checkout-step4');
               setTimeout(() => setIsCheckingUser(false), 1000);

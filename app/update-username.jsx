@@ -12,28 +12,20 @@ import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { getUserProfile } from '../services/user/userProfile';
+import { useAuthStore } from '../store/authStore';
 import { updateUsername } from '../services/user/updateUsername';
 import Toast from 'react-native-toast-message';
 
 export default function UpdateUsername() {
-  const [username, setUsername] = useState('');
+  const { user } = useAuthStore();
+  const [username, setUsername] = useState(user?.userName || '');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    loadCurrentUsername();
-  }, []);
-
-  const loadCurrentUsername = async () => {
-    try {
-      const profile = await getUserProfile();
-      if (profile?.user?.userName) {
-        setUsername(profile.user.userName);
-      }
-    } catch (error) {
-      console.error('Error loading current username:', error);
+    if (user?.userName) {
+      setUsername(user.userName);
     }
-  };
+  }, [user?.userName]);
 
   const handleSave = async () => {
     if (!username.trim()) {

@@ -1,8 +1,27 @@
 import axios from 'axios';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { clearUserProfile } from './user/userProfile';
+import { getStoredAuthToken } from './auth/authStorage';
 
 const API_BASE_URL = 'https://api.komindiystore.com';
+
+const AUTH_EXEMPT_PATHS = [
+  '/api/v1/login',
+  '/api/v1/signup',
+  '/api/v1/verify-otp',
+  '/api/v1/forgot-password',
+  '/api/v1/reset-password',
+  '/api/v1/admin/validate',
+];
+
+type UnauthorizedHandler = () => void | Promise<void>;
+
+let unauthorizedHandler: UnauthorizedHandler | null = null;
+let isHandlingUnauthorized = false;
+
+export const registerUnauthorizedHandler = (
+  handler: UnauthorizedHandler | null
+) => {
+  unauthorizedHandler = handler;
+};
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -14,7 +33,7 @@ const api = axios.create({
 
 api.interceptors.request.use(
   async (config) => {
-    const token = await AsyncStorage.getItem('authToken');
+    const token = await getStoredAuthToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -30,11 +49,25 @@ api.interceptors.response.use(
     return response;
   },
   async (error) => {
-    if (error.response?.status === 401) {
+    const requestUrl = error.config?.url || '';
+    const isExemptAuthRequest = AUTH_EXEMPT_PATHS.some((path) =>
+      requestUrl.includes(path)
+    );
+
+    if (
+      error.response?.status === 401 &&
+      !isExemptAuthRequest &&
+      !isHandlingUnauthorized
+    ) {
+      isHandlingUnauthorized = true;
       try {
-        await clearUserProfile();
-      } catch (clearError) {
-        console.error('Error clearing user profile on 401:', clearError);
+        if (unauthorizedHandler) {
+          await unauthorizedHandler();
+        }
+      } catch (handlerError) {
+        console.error('Error handling 401 unauthorized:', handlerError);
+      } finally {
+        isHandlingUnauthorized = false;
       }
     }
     return Promise.reject(error);
