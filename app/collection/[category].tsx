@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { Link, router, useLocalSearchParams } from 'expo-router';
 import ShoppingCart from '../../assets/images/bag.png';
 import {
   View,
@@ -11,13 +11,12 @@ import {
   TextStyle,
   ImageStyle,
 } from 'react-native';
-import { Link } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { RemoteImage } from '../../components/RemoteImage';
 import { WishlistButton } from '../../components/WishlistButton';
+import { LEATHER_WALLET, LUXURY_PERFUME } from '../../data/collectionProducts';
 import { useCartStore } from '../../store/cartStore';
-import { router } from 'expo-router';
 
 const PRODUCTS_BY_CATEGORY = {
   electronics: [
@@ -47,14 +46,7 @@ const PRODUCTS_BY_CATEGORY = {
       image:
         'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&q=80',
     },
-    {
-      id: 6,
-      name: 'Leather Wallet',
-      brand: 'LuxLeather',
-      price: 79.99,
-      image:
-        'https://images.unsplash.com/photo-1627123424574-724758594e93?w=800&q=80',
-    },
+    LEATHER_WALLET,
   ],
 
   beauty: [
@@ -66,14 +58,7 @@ const PRODUCTS_BY_CATEGORY = {
       image:
         'https://images.unsplash.com/photo-1572635196237-14b3f281503f?w=800&q=80',
     },
-    {
-      id: 11,
-      name: 'Luxury Perfume',
-      brand: 'Essence',
-      price: 189.99,
-      image:
-        'https://images.unsplash.com/photo-1541643600914-78b084683601?w=800&q=80',
-    },
+    LUXURY_PERFUME,
   ],
 };
 
@@ -84,10 +69,6 @@ const CATEGORY_TITLES = {
 };
 
 export default function Collection() {
-  const handleProductPress = (productId: number) => {
-    router.push(`/cart`);
-  };
-
   const { category } = useLocalSearchParams<{
     category: keyof typeof PRODUCTS_BY_CATEGORY;
   }>();
@@ -122,7 +103,9 @@ export default function Collection() {
           <View style={styles.productCard as ViewStyle}>
             <Pressable
               style={styles.productCardContent as ViewStyle}
-              onPress={() => handleProductPress(product.id)}
+              onPress={() =>
+                router.push({ pathname: '/product/[id]', params: { id: String(product.id) } })
+              }
             >
               <View style={styles.productImageContainer as ViewStyle}>
                 <RemoteImage
@@ -151,8 +134,8 @@ export default function Collection() {
               ]}
               onPress={(e) => {
                 e.stopPropagation();
-                handleProductPress(product.id);
                 addItem(product);
+                router.push('/cart');
               }}
               android_ripple={{ color: '#ddd' }} // Set ripple color for Android
             >

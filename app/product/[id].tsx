@@ -9,6 +9,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { ProductImageGallery } from '../../components/ProductImageGallery';
+import { LEATHER_WALLET, LUXURY_PERFUME } from '../../data/collectionProducts';
 import { useCartStore } from '../../store/cartStore';
 
 interface Product {
@@ -143,6 +144,18 @@ const PRODUCTS: Record<number, Product> = {
       'https://images.unsplash.com/photo-1604214684476-2ecbacbb477e?q=80&w=1374&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D',
     ],
   },
+  [LEATHER_WALLET.id]: {
+    ...LEATHER_WALLET,
+    description: 'A LuxLeather wallet for carrying cards and cash.',
+    specs: [],
+    images: [LEATHER_WALLET.image],
+  },
+  [LUXURY_PERFUME.id]: {
+    ...LUXURY_PERFUME,
+    description: 'A fragrance from Essence.',
+    specs: [],
+    images: [LUXURY_PERFUME.image],
+  },
 };
 
 export default function ProductDetail() {
@@ -202,16 +215,17 @@ export default function ProductDetail() {
           <Text style={styles.price}>${product.price}</Text>
           <Text style={styles.description}>{product.description}</Text>
 
-          {/* Specifications */}
-          <View style={styles.specSection}>
-            <Text style={styles.sectionTitle}>Specifications</Text>
-            {product.specs.map((spec, index) => (
-              <View key={index} style={styles.specItem}>
-                <Ionicons name="checkmark-circle" size={20} color="#00C853" />
-                <Text style={styles.specText}>{spec}</Text>
-              </View>
-            ))}
-          </View>
+          {product.specs.length > 0 && (
+            <View style={styles.specSection}>
+              <Text style={styles.sectionTitle}>Specifications</Text>
+              {product.specs.map((spec, index) => (
+                <View key={index} style={styles.specItem}>
+                  <Ionicons name="checkmark-circle" size={20} color="#00C853" />
+                  <Text style={styles.specText}>{spec}</Text>
+                </View>
+              ))}
+            </View>
+          )}
         </View>
       </ScrollView>
 

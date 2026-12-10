@@ -65,8 +65,10 @@
 ## 3. UI / UX ပြင်ဆင်သင့်သည့် နေရာများ
 
 ### 3.1 အရေးကြီး Functional & UX Bug များ
-1. **Collection Screen မှ Product နှိပ်လျှင် Cart သို့ ရောက်သွားခြင်း**
-   - `app/collection/[category].tsx` (lines 84–86, 156): `handleProductPress` သည် `/product/${productId}` သို့ သွားရမည့်အစား `router.push('/cart')` ဖြစ်နေသည်။ Product card နှိပ်လျှင်ရော `Add` button နှိပ်လျှင်ပါ Cart screen သို့ တန်းရောက်သွားသည်။
+1. **Collection Screen မှ Product နှိပ်လျှင် Cart သို့ ရောက်သွားခြင်း — Phase 3.1.1 ပြီးစီး (2026-12-10)**
+   - Product card နှိပ်လျှင် `/product/[id]` သို့ သက်ဆိုင်ရာ ID ဖြင့် ဝင်သည်။ `Add` နှိပ်လျှင် ပစ္စည်းကို cart ထဲထည့်ပြီး `/cart` ဖွင့်သည်။ Heart နှိပ်လျှင် wishlist ကို update လုပ်ပြီး Collection မှာပဲ နေသည်။
+   - Leather Wallet ကို Wireless Earbuds ၏ ID `6` နှင့် မထပ်စေရန် ID `7` ပေးထားသည်။ Wallet နှင့် Luxury Perfume (ID `11`) တို့၏ အခြေခံ data ကို Collection နှင့် Product Detail က အတူသုံးသည်။
+   - TypeScript နှင့် Web export အောင်မြင်သည်။ Browser တွင် Electronics၊ Fashion၊ Beauty မှ card ခြောက်ခုလုံး၊ Wishlist၊ Collection Add နှင့် Search မှ Wireless Earbuds route ကို စစ်ထားသည်။
 2. **Collection Screen တွင် Scroll ဆွဲမရခြင်း — Phase 2.2 တွင် ပြင်ပြီး**
    - `app/collection/[category].tsx` ရှိ product grid ကို two-column `FlatList` ပြောင်းထားပြီး products 202 ခုပါ fixture ဖြင့် နောက်ဆုံး item အထိ scroll လုပ်နိုင်ကြောင်း စစ်ထားသည်။
 3. **Product Detail Modal တွင် Crash / `undefined` ပြသည့် Bug**
@@ -150,6 +152,6 @@
 
 | အဆင့် | ဦးစားပေး | လုပ်ဆောင်ရန် |
 |---|---|---|
-| **Phase 1** | **Critical Bugs & TS** | `collection/[category].tsx` navigation bug (`/cart` -> `/product/[id]`), `product/[id].tsx` missing `rating`/`reviews`, `tsc --noEmit` error 36 ခု ရှင်းလင်းခြင်း။ Gallery width ကို Phase 2.2 တွင် ပြင်ပြီး။ |
+| **Phase 1** | **Critical Bugs & TS** | `product/[id].tsx` missing `rating`/`reviews`, `tsc --noEmit` error 36 ခု ရှင်းလင်းခြင်း။ Gallery width ကို Phase 2.2၊ Collection navigation ကို Phase 3.1.1 တွင် ပြင်ပြီး။ |
 | **Phase 2** | **Performance** | **2.1 Image optimization/cache၊ 2.2 FlatList migration၊ 2.3 Tab bar logging၊ 2.4 Reanimated/Worklets compatibility၊ 2.5 Zustand selectors နှင့် 2.6 Search debounce/memoization ပြီးစီး**။ |
 | **Phase 3** | **UX & Data** | Shared `products` data/API layer ထားခြင်း, Currency (`MMK`) တစ်မျိုးတည်းညှိခြင်း, Cart/Wishlist persistence (`AsyncStorage`), Checkout flow နှင့် Modal back button ထည့်ခြင်း, Tab bar safe-area & bottom padding ညှိခြင်း |
