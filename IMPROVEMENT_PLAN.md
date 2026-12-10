@@ -55,8 +55,10 @@
    - **Render စစ်ပြီး:** ယာယီ Web export တွင် Home နှင့် Collection နှစ်ခုစလုံး၌ wishlist toggle တစ်ကြိမ်စီလုပ်ရာ နှိပ်လိုက်သည့် heart တစ်ခုသာ ပြန် render ဖြစ်သည်။ Parent screen နှင့် ကျန် heart များတွင် render အသစ်မတွေ့ပါ။ Favorites မှ item ဖယ်ရာတွင် Profile screen render အသစ်မတွေ့ဘဲ Favorites badge `2 → 1 → မပြတော့` ဟု update ဖြစ်သည်။ စမ်းသပ် log များကို ယာယီ copy တွင်သာ ထည့်ထားသည်။
    - **စစ်ဆေးပြီး:** TypeScript၊ `git diff --check`၊ Android/iOS Hermes bundles နှင့် Web static routes 13 ခု export အောင်မြင်သည်။ Browser တွင် Home/Collection saved state၊ Favorites remove/Move to Cart၊ cart quantity၊ total၊ tab badge နှင့် empty states ကို စမ်းထားပြီး runtime error မတွေ့ပါ။ Render စစ်ဆေးမှုကို Web မှာ လုပ်ခဲ့သည်။
 
-6. **Search Input တွင် Debounce နှင့် `useMemo` မပါခြင်း**
-   - `app/(tabs)/search.tsx` (lines 65–71): စာရိုက်တိုင်း (`onChangeText`) sync filter လုပ်ပြီး state ၂ ခု (`searchQuery`, `filteredProducts`) ကို update လုပ်နေသည်။ Catalog ကြီးလာလျှင် သို့မဟုတ် API search ပြောင်းလျှင် စာရိုက်ရာတွင် ထစ်စေသည်။
+6. **Search Input တွင် Debounce နှင့် `useMemo` မပါခြင်း — Phase 2.6 ပြီးစီး (2026-12-10)**
+   - **Debounce:** `app/(tabs)/search.tsx` တွင် input စာသား ချက်ချင်းပြပြီး ရိုက်တာ `250ms` ရပ်မှ filter အတွက် query အသစ်ကို သုံးသည်။ Query ပြောင်းလျှင် သို့မဟုတ် screen unmount ဖြစ်လျှင် စောင့်နေသည့် timer ကို ဖျက်သည်။ Search/Enter နှိပ်လျှင် ချက်ချင်းရှာပြီး input ရှင်းလိုက်လျှင် catalog ပြန်ပြသည်။ [React useEffect](https://react.dev/reference/react/useEffect)
+   - **Memoized results:** Filter ရလဒ်ကို state ထဲ သီးသန့်သိမ်းမည့်အစား debounced query မှ `useMemo` ဖြင့် တွက်သည်။ Query အစ/အဆုံး whitespace ဖြတ်ပြီး စာလုံးအကြီးအသေးမရွေး product name ဖြင့် ရှာသည်။ `FlatList` ရဲ့ row renderer နဲ့ key extractor ကို component အပြင်မှာ သတ်မှတ်ထားပြီး query တည်ငြိမ်ပြီးမှ match မရှိလျှင် `No products found` ပြသည်။ [React useMemo](https://react.dev/reference/react/useMemo)
+   - **စစ်ဆေးပြီး:** TypeScript၊ `git diff --check`၊ Android/iOS Hermes bundles နှင့် Web static routes 13 ခု export အောင်မြင်သည်။ ယာယီ Web စမ်းသပ် copy တွင် `WAtCH` စာလုံး ၅ လုံးဆက်ရိုက်ရာ input event ၅ ကြိမ်အတွက် `watch` filter တစ်ကြိမ်သာ တွက်ပြီး product ၂ ခု ပြသည်။ `  WATCH  ` ဟု ပြောင်းရာ တူညီသောရလဒ်ကို ပြန်သုံးသည်။ No results၊ pending query ရှိစဉ် whitespace ဖြင့် ရှင်းခြင်း၊ Enter ဖြင့် timer မစောင့်ဘဲ ရှာခြင်းနှင့် Product Detail link ကို စစ်ထားပြီး runtime error မတွေ့ပါ။
 
 ---
 
@@ -149,5 +151,5 @@
 | အဆင့် | ဦးစားပေး | လုပ်ဆောင်ရန် |
 |---|---|---|
 | **Phase 1** | **Critical Bugs & TS** | `collection/[category].tsx` navigation bug (`/cart` -> `/product/[id]`), `product/[id].tsx` missing `rating`/`reviews`, `tsc --noEmit` error 36 ခု ရှင်းလင်းခြင်း။ Gallery width ကို Phase 2.2 တွင် ပြင်ပြီး။ |
-| **Phase 2** | **Performance** | **2.1 Image optimization/cache၊ 2.2 FlatList migration၊ 2.3 Tab bar logging၊ 2.4 Reanimated/Worklets compatibility နှင့် 2.5 Zustand selectors ပြီးစီး**။ ဆက်လုပ်ရန်မှာ 2.6 search optimization ဖြစ်သည်။ |
+| **Phase 2** | **Performance** | **2.1 Image optimization/cache၊ 2.2 FlatList migration၊ 2.3 Tab bar logging၊ 2.4 Reanimated/Worklets compatibility၊ 2.5 Zustand selectors နှင့် 2.6 Search debounce/memoization ပြီးစီး**။ |
 | **Phase 3** | **UX & Data** | Shared `products` data/API layer ထားခြင်း, Currency (`MMK`) တစ်မျိုးတည်းညှိခြင်း, Cart/Wishlist persistence (`AsyncStorage`), Checkout flow နှင့် Modal back button ထည့်ခြင်း, Tab bar safe-area & bottom padding ညှိခြင်း |
