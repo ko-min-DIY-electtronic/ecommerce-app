@@ -43,8 +43,11 @@
    - **ပြင်ပြီး:** SDK 58 upgrade commit `7ba9d95` တွင် `CustomTabBar` ကို `components/CustomTabBar.tsx` သို့ ရွှေ့စဉ် `state.routes.map(...)` အတွင်းရှိ `console.log(route)` ကို ဖယ်ရှားခဲ့သည်။ လက်ရှိ `fix/phase-2-performance` branch တွင် ထိုပြင်ဆင်ချက် ပါဝင်ပြီး tab bar နှင့် tab layout source နှစ်ခုစလုံးတွင် `console.*` call မရှိကြောင်း စစ်ထားသည်။
    - **Cart badge:** `app/(tabs)/_layout.tsx` သည် cart item စုစုပေါင်းကို store မှ ယူပြီး `CustomTabBar` သို့ ပေးသည်။ Phase 2.2 browser စမ်းသပ်မှုတွင် item ထည့်ခြင်း၊ quantity ပြောင်းခြင်းနှင့် ဖယ်ရှားခြင်းတို့အပြီး badge update ကို စစ်ထားသည်။
 
-4. **Reanimated & Worklets Version Mismatch နှင့် မလိုအပ်သော Babel Plugin Overhead**
-   - `app/components/CustomTabBar.tsx` (line 7) တွင် `// Temporarily disabled Reanimated due to Worklets version mismatch` ဟု ပိတ်ထားသော်လည်း `babel.config.js` (line 13) တွင် `'react-native-reanimated/plugin'` ကို ဖွင့်ထားဆဲဖြစ်ပြီး `react-native-reanimated` (`4.1.6`) နှင့် `react-native-worklets` (`0.7.1`) တို့ ပါဝင်နေဆဲဖြစ်သည်။
+4. **Reanimated & Worklets Version Mismatch နှင့် မလိုအပ်သော Babel Plugin Overhead — Phase 2.4 ပြီးစီး (2026-12-10)**
+   - **Version ကိုက်ညီမှု:** SDK 58 သတ်မှတ်ချက်၊ `package.json`၊ lockfile နှင့် installed packages တို့တွင် Reanimated `4.7.1` နှင့် Worklets `0.13.0` ကိုက်ညီပြီး package တစ်ခုစီ version တစ်မျိုးသာ ရှိသည်။ Reanimated ၏ peer ranges တွင် React Native `0.88.2` နှင့် Worklets `0.13.0` ပါဝင်သည်။ [Reanimated compatibility](https://docs.swmansion.com/react-native-reanimated/docs/guides/compatibility/)
+   - **Babel config:** Phase 4.2 တွင် manual `react-native-reanimated/plugin` ကို ဖယ်ထားပြီး လက်ရှိ `babel-preset-expo` (`58.0.29`) က Worklets plugin ကို အလိုအလျောက် တစ်ကြိမ်သာ ထည့်သည်။ Android၊ iOS နှင့် Web တို့၏ resolved Babel config နှင့် worklet compile output တွင် `0.13.0` metadata ကို စစ်ထားသည်။ ဤ plugin သည် build အချိန်တွင် အလုပ်လုပ်ပြီး `CustomTabBar` render အတွင်း မခေါ်ပါ။ [Expo SDK 58 Reanimated setup](https://docs.expo.dev/versions/v58.0.0/sdk/reanimated/)
+   - **ဆုံးဖြတ်ချက်:** `CustomTabBar` တွင် Reanimated/Worklets imports မရှိပါ။ Expo Router ၏ optional peers နှင့် drawer dependency တို့သည် SDK နဲ့ ကိုက်ညီသည့် package တစ်စုံတည်းကို resolve လုပ်နေသဖြင့် SDK သတ်မှတ်ထားသည့် versions နှင့် Expo preset configuration ကို ဆက်သုံးထားသည်။
+   - **စစ်ဆေးပြီး:** `EXPO_OFFLINE=1 npx --no-install expo install --check`၊ TypeScript၊ npm dependency tree၊ Android/iOS autolinking နှင့် `git diff --check` အောင်မြင်သည်။ Native device ပေါ်တွင် Worklets runtime ကို မစမ်းသပ်ရသေးပါ။
 
 5. **Zustand Store Selector များကြောင့် Unnecessary Re-render ဖြစ်ခြင်း**
    - `app/(tabs)/index.tsx` (line 72), `app/collection/[category].tsx` (line 83), `app/(tabs)/cart.tsx` (line 14), `app/favorites.tsx` (line 16) တို့တွင် store တစ်ခုလုံးကို destructure (`useWishlistStore()`, `useCartStore()`) လုပ်ထားသဖြင့် state တစ်ခုပြောင်းတိုင်း screen တစ်ခုလုံး re-render ဖြစ်သည်။
@@ -143,5 +146,5 @@
 | အဆင့် | ဦးစားပေး | လုပ်ဆောင်ရန် |
 |---|---|---|
 | **Phase 1** | **Critical Bugs & TS** | `collection/[category].tsx` navigation bug (`/cart` -> `/product/[id]`), `product/[id].tsx` missing `rating`/`reviews`, `tsc --noEmit` error 36 ခု ရှင်းလင်းခြင်း။ Gallery width ကို Phase 2.2 တွင် ပြင်ပြီး။ |
-| **Phase 2** | **Performance** | **2.1 Image optimization/cache၊ 2.2 FlatList migration နှင့် 2.3 Tab bar logging ပြီးစီး**။ Reanimated/Worklets ကို Phase 4.2 နှင့် 4.4 တွင် ညှိပြီး။ ဆက်လုပ်ရန်မှာ Zustand selectors နှင့် search optimization ဖြစ်သည်။ |
+| **Phase 2** | **Performance** | **2.1 Image optimization/cache၊ 2.2 FlatList migration၊ 2.3 Tab bar logging နှင့် 2.4 Reanimated/Worklets compatibility ပြီးစီး**။ ဆက်လုပ်ရန်မှာ Zustand selectors နှင့် search optimization ဖြစ်သည်။ |
 | **Phase 3** | **UX & Data** | Shared `products` data/API layer ထားခြင်း, Currency (`MMK`) တစ်မျိုးတည်းညှိခြင်း, Cart/Wishlist persistence (`AsyncStorage`), Checkout flow နှင့် Modal back button ထည့်ခြင်း, Tab bar safe-area & bottom padding ညှိခြင်း |
