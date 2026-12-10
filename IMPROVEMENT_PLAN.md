@@ -92,8 +92,9 @@
    - Payment Methods က demo checkout တွင် payment မကောက်ဘဲ saved method မရှိကြောင်း ဖော်ပြသည်။ Recent Orders နှစ်ခုလုံးကို နှိပ်၍ sample order details ကြည့်နိုင်သည်။ Favorites flow ကို ဆက်ချိတ်ထားသည်။
    - Log Out confirmation ပြီးလျှင် demo profile/contact/address ကို ရှင်းပြီး Guest view ပြသည်။ Use demo profile ဖြင့် ပြန်စနိုင်သည်။ Profile state သည် လက်ရှိ app session တွင်သာ ရှိပြီး authentication backend နှင့် payment integration မပါသေးပါ။
    - TypeScript၊ Android/iOS/Web export နှင့် browser form validation၊ save/cancel၊ payment info၊ sample order details၊ checkout prefill၊ logout cancel/confirm၊ demo reentry နှင့် Favorites စမ်းသပ်မှု အောင်မြင်သည်။ Native device keyboard/runtime ကို မစမ်းသပ်ရသေးပါ။
-8. **Home Screen Category Card Touch Area သေးခြင်း**
-   - `app/(tabs)/index.tsx` (line 104): Category card တစ်ခုလုံးကို `<Pressable>` လုပ်ထားသော်လည်း `onPress` မထည့်ဘဲ `Shop Now` button လေးပေါ်တွင်သာ `onPress` ထည့်ထားသည်။
+8. **Home Screen Category Card Touch Area သေးခြင်း — Phase 3.1.8 ပြင်ပြီး (2026-12-10)**
+   - Category card တစ်ခုလုံးကို navigation handler ပေးထားပြီး `Shop Now` ကို card အတွင်း label အဖြစ် ပြထားသည်။ Touch target တစ်ခုတည်းတွင် category အမည်ပါတဲ့ accessible button label နှင့် pressed opacity feedback ပါသည်။
+   - TypeScript၊ Web export နှင့် `git diff --check` အောင်မြင်သည်။ `390 × 844` browser viewport တွင် category သုံးခုလုံး၏ ပုံထောင့်၊ နာမည်၊ Shop Now နေရာတို့ကို နှိပ်၍ စုစုပေါင်း 9 ကြိမ် route စစ်ထားသည်။ Back တစ်ကြိမ်ဖြင့် Home ပြန်ရပြီး Enter keyboard activation လည်း အလုပ်လုပ်သည်။ Runtime error မတွေ့ပါ။
 
 ### 3.2 Data, Currency & Persistence ပြဿနာများ
 9. **ငွေကြေးယူနစ် (Currency) မတူညီခြင်း**

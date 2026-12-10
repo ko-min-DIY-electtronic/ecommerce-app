@@ -101,10 +101,14 @@ export default function Home() {
 
   const renderCategory = (category: Category, fullWidth: boolean) => (
     <Pressable
-      style={[
+      accessibilityRole="button"
+      accessibilityLabel={`Shop ${category.name} collection`}
+      onPress={() => handleShopNow(category.slug)}
+      style={({ pressed }) => [
         styles.categoryCard as ViewStyle,
         fullWidth && (styles.categoryCardLarge as ViewStyle),
         !fullWidth && (styles.categoryCardSmall as ViewStyle),
+        { opacity: pressed ? 0.8 : 1 },
       ]}
     >
       <RemoteImage
@@ -117,14 +121,11 @@ export default function Home() {
         <Text style={styles.categoryName as TextStyle}>
           {category.name}
         </Text>
-        <Pressable
-          style={styles.shopNowButton as ViewStyle}
-          onPress={() => handleShopNow(category.slug)}
-        >
+        <View style={styles.shopNowButton as ViewStyle}>
           <Text style={styles.shopNowText as TextStyle}>
             Shop Now
           </Text>
-        </Pressable>
+        </View>
       </View>
     </Pressable>
   );
