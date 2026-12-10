@@ -3,7 +3,6 @@ import {
   View,
   TextInput,
   FlatList,
-  Image,
   Text,
   StyleSheet,
   Pressable,
@@ -11,6 +10,7 @@ import {
 import { Link } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { RemoteImage } from '../../components/RemoteImage';
 
 const PRODUCTS = [
   {
@@ -94,7 +94,12 @@ export default function Search() {
         renderItem={({ item }) => (
           <Link href={`/product/${item.id}`} asChild>
             <Pressable style={styles.productItem}>
-              <Image source={{ uri: item.image }} style={styles.productImage} />
+              <RemoteImage
+                uri={item.image}
+                size="thumbnail"
+                alt={item.name}
+                style={styles.productImage}
+              />
               <View style={styles.productInfo}>
                 <Text style={styles.productName}>{item.name}</Text>
                 <Text style={styles.productPrice}>${item.price}</Text>

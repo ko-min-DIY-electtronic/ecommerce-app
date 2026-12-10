@@ -3,11 +3,11 @@ import {
   Text,
   StyleSheet,
   FlatList,
-  Image,
   Pressable,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { RemoteImage } from '../components/RemoteImage';
 import { router } from 'expo-router';
 import { useWishlistStore } from '../store/wishlistStore';
 import { useCartStore } from '../store/cartStore';
@@ -52,7 +52,12 @@ export default function Favorites() {
             style={styles.productCard}
             onPress={() => router.push(`/product/${item.id}`)}
           >
-            <Image source={{ uri: item.image }} style={styles.productImage} />
+            <RemoteImage
+              uri={item.image}
+              size="thumbnail"
+              alt={item.name}
+              style={styles.productImage}
+            />
             <View style={styles.productInfo}>
               <Text style={styles.brandName}>{item.brand}</Text>
               <Text style={styles.productName}>{item.name}</Text>

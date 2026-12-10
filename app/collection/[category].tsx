@@ -14,6 +14,7 @@ import {
 import { Link } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { RemoteImage } from '../../components/RemoteImage';
 import { useCartStore } from '../../store/cartStore';
 import { router } from 'expo-router';
 import { useWishlistStore } from '../../store/wishlistStore';
@@ -115,8 +116,9 @@ export default function Collection() {
               onPress={() => handleProductPress(product.id)}
             >
               <View style={styles.productImageContainer as ViewStyle}>
-                <Image
-                  source={{ uri: product.image }}
+                <RemoteImage
+                  uri={product.image}
+                  alt={product.name}
                   style={styles.productImage as ImageStyle}
                 />
                 <Pressable
@@ -178,8 +180,9 @@ export default function Collection() {
             <View style={styles.productCard}>
               <Link href={`/product/${item.id}`} asChild>
                 <Pressable style={styles.productImageContainer}>
-                  <Image
-                    source={{ uri: item.image }}
+                  <RemoteImage
+                    uri={item.image}
+                    alt={item.name}
                     style={styles.productImage}
                   />
                   <View style={styles.wishlistButton}>

@@ -13,6 +13,7 @@ import ShoppingCart from '../../assets/images/bag.png';
 import { Link, router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { RemoteImage } from '../../components/RemoteImage';
 import { useCartStore } from '../../store/cartStore';
 import { useWishlistStore } from '../../store/wishlistStore';
 
@@ -84,10 +85,10 @@ export default function Home() {
       <ScrollView style={styles.scrollView as ViewStyle}>
         {/* Hero Banner */}
         <View style={styles.heroBanner as ViewStyle}>
-          <Image
-            source={{
-              uri: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=800&q=80',
-            }}
+          <RemoteImage
+            uri="https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=800&q=80"
+            size="banner"
+            alt="Summer collection promotion"
             style={styles.heroImage as ImageStyle}
           />
           <View style={styles.heroContent as ViewStyle}>
@@ -109,10 +110,11 @@ export default function Home() {
                   index > 0 && (styles.categoryCardSmall as ViewStyle),
                 ]}
               >
-                <Image
-                  source={{ uri: category.image }}
+                <RemoteImage
+                  uri={category.image}
+                  size={index === 0 ? 'banner' : 'card'}
+                  alt={category.name}
                   style={styles.categoryImage as ImageStyle}
-                  resizeMode="cover"
                 />
                 <View style={styles.categoryOverlay as ViewStyle}>
                   <Text style={styles.categoryName as TextStyle}>
@@ -145,8 +147,9 @@ export default function Home() {
                   onPress={() => handleProductPress(product.id)}
                 >
                   <View style={styles.productImageContainer as ViewStyle}>
-                    <Image
-                      source={{ uri: product.image }}
+                    <RemoteImage
+                      uri={product.image}
+                      alt={product.name}
                       style={styles.productImage as ImageStyle}
                     />
                     <Pressable

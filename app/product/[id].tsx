@@ -2,13 +2,13 @@ import { useLocalSearchParams, router } from 'expo-router';
 import {
   View,
   Text,
-  Image,
   StyleSheet,
   Pressable,
   ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { RemoteImage } from '../../components/RemoteImage';
 import { useCartStore } from '../../store/cartStore';
 
 interface Product {
@@ -179,11 +179,12 @@ export default function ProductDetail() {
           style={styles.imageGallery}
         >
           {product.images.map((image, index) => (
-            <Image
+            <RemoteImage
               key={index}
-              source={{ uri: image }}
+              uri={image}
+              size="detail"
+              alt={`${product.name} — photo ${index + 1}`}
               style={styles.productImage}
-              resizeMode="cover"
             />
           ))}
         </ScrollView>

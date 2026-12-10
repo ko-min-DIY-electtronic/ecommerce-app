@@ -1,4 +1,5 @@
-import { View, Text, Image, StyleSheet, Pressable, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
+import { RemoteImage } from '../../components/RemoteImage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -40,8 +41,10 @@ export default function Profile() {
         {/* Profile Header */}
         <View style={styles.header}>
           <View style={styles.profileImageContainer}>
-            <Image
-              source={{ uri: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=800&q=80' }}
+            <RemoteImage
+              uri="https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=800&q=80"
+              size="thumbnail"
+              alt="Profile photo"
               style={styles.profileImage}
             />
           </View>

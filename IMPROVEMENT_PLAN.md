@@ -9,7 +9,7 @@
 ## 1. App ဖွဲ့စည်းပုံ အကျဉ်းချုပ်
 
 - **Navigation (`app/_layout.tsx`, `app/(tabs)/_layout.tsx`):**
-  - Tab 4 ခု: `Home` (`index.tsx`), `Search` (`search.tsx`), `Cart` (`cart.tsx`), `Profile` (`profile.tsx`) — Custom floating tab bar (`app/components/CustomTabBar.tsx`) ဖြင့် ချိတ်ဆက်ထားသည်။
+  - Tab 4 ခု: `Home` (`index.tsx`), `Search` (`search.tsx`), `Cart` (`cart.tsx`), `Profile` (`profile.tsx`) — Custom floating tab bar (`components/CustomTabBar.tsx`) ဖြင့် ချိတ်ဆက်ထားသည်။
   - Stack / Modal routes: `product/[id].tsx` (modal), `collection/[category].tsx`, `favorites.tsx`, `+not-found.tsx`
 - **State Management (`store/`):**
   - `store/cartStore.ts` (Cart items, add/remove/quantity, total)
@@ -20,10 +20,14 @@
 
 ## 2. Performance နှေးနေရသည့် အဓိက အကြောင်းရင်းများ
 
-1. **Remote Image များကို Optimization နှင့် Cache မလုပ်ထားခြင်း**
-   - Screen အားလုံး (`index.tsx`, `search.tsx`, `cart.tsx`, `collection/[category].tsx`, `product/[id].tsx`, `favorites.tsx`, `profile.tsx`) တွင် React Native ၏ standard `<Image>` ကိုသာ သုံးထားသည်။
-   - `search.tsx` (lines 49, 56) နှင့် `product/[id].tsx` (lines 94, 111–113, 130–132) တို့တွင် Unsplash မှ Resolution အလွန်ကြီးသော ပုံများ (`w=1374`, `w=1470`, `w=1524`) ကို `100x100` card များအတွက် တိုက်ရိုက် load လုပ်နေသဖြင့် Memory စားပြီး Decode လုပ်ချိန် နှေးစေသည်။
-   - `expo-image` မသုံးထားသဖြင့် Disk/Memory caching၊ placeholder (blurhash) နှင့် smooth transition များ မရပါ။
+1. **Remote Image Optimization နှင့် Cache — Phase 2.1 ပြီးစီး (2026-12-10)**
+   - **မူလတွေ့ရှိချက်:** Screen 7 ခုတွင် React Native `<Image>` သာ သုံးခဲ့ပြီး `100x100` thumbnail များအတွက်ပါ Unsplash `w=1374`, `w=1470`, `w=1524` ကဲ့သို့ ပုံကြီးများကို load လုပ်နေခဲ့သည်။
+   - **ပြင်ဆင်ပြီး:** `components/RemoteImage.tsx` ကို Home၊ Search၊ Cart၊ Collection၊ Product detail၊ Favorites နှင့် Profile တို့တွင် သုံးထားသည်။ [Expo Image](https://docs.expo.dev/versions/latest/sdk/image/) ၏ `cachePolicy="memory-disk"`၊ neutral SVG loading placeholder၊ `contentFit="cover"`၊ `recyclingKey` နှင့် cache-hit တွင် skip လုပ်သော `150ms` transition ကို တစ်နေရာတည်းမှ သတ်မှတ်ထားသည်။
+   - **Request size ညှိပြီး:** `utils/imageSource.ts` တွင် thumbnail `320px`၊ card `640px`၊ detail gallery `960px`၊ hero/large category banner `1280px` ဟူ၍ pixel budgets သတ်မှတ်ထားသည်။ [Unsplash resizing parameters](https://unsplash.com/documentation#dynamically-resizable-images) ဖြင့် `q=75`, `auto=format`, `fit=max` ထည့်ပြီး width နှင့် ထပ်မြှောက်မည့် `dpr` ကို ဖယ်ရှားထားသည်။ `ixid` အပါအဝင် attribution metadata ကို ထိန်းထားပြီး အခြား provider/signed/local URLs များကို မပြောင်းပါ။
+   - **Cache identity:** Query parameters ကို တည်ငြိမ်စွာ စီထားသဖြင့် မူလ width/quality ကွာသည့် photo တစ်ပုံကို တူညီသော preset ဖြင့် သုံးသောအခါ source URL/cache key တူညီသည်။ Search၊ Cart နှင့် Favorites thumbnails များတွင် ထပ်သုံးနိုင်သည်။
+   - **စမ်းသပ်ထားသော payload:** Speaker photo (`photo-1589001181560-a8df1800e501`) အတွက် WebP negotiation ပါသော HEAD request တွင် မူလ `1374px / q=80` JPEG သည် `212,047 bytes` ဖြစ်ပြီး optimized `320px / q=75` WebP သည် `20,416 bytes` ဖြစ်သည် — ဤစမ်းထားသည့်ပုံတွင် `90.4%` ခန့် လျော့သည်။ Response နှစ်ခုလုံး HTTP 200 နှင့် `Cache-Control: public, max-age=31536000` ရသည်။
+   - **စစ်ဆေးပြီး:** TypeScript၊ URL sizing/idempotence၊ attribution ထိန်းထားမှု၊ အခြား URL များ မပြောင်းကြောင်း checks နှင့် `git diff --check` အောင်မြင်သည်။ `npx expo export --platform all --clear --max-workers 2 --output-dir /tmp/komin-phase21-export` ဖြင့် Android/iOS Hermes bundles နှင့် Web static routes 13 ခု export လုပ်နိုင်သည်။ Browser တွင် screen 7 ခု၏ ပုံများ load ဖြစ်ပြီး decoded widths သည် `320/640/960/1280px` presets နှင့် ကိုက်ညီကြောင်း စစ်ထားသည်။ Search → Product → Add to Cart၊ wishlist → Favorites နှင့် Collection navigation တို့လည်း အလုပ်လုပ်ပြီး runtime error မတွေ့ပါ။
+   - **ထပ်စမ်းရန်:** Native device/simulator တွင် disk-cache hit နှင့် app restart ပြီးနောက် cache ပြန်သုံးနိုင်မှုကို စမ်းရန် ကျန်သည်။ Web တွင် browser HTTP cache ကို အသုံးပြုသည်။
 
 2. **List Virtualization (`FlatList` / `FlashList`) အစား `ScrollView` + `.map()` သုံးထားခြင်း**
    - `app/(tabs)/index.tsx`: `CATEGORIES` နှင့် `FEATURED_PRODUCTS` ကို `<ScrollView>` ထဲတွင် `.map()` ဖြင့် render လုပ်ထားသည်။
@@ -107,7 +111,7 @@
    - **ဖယ်ရှားပြီး:** Source imports မရှိသော `react-icons` ကို manifest၊ lockfile နှင့် installed dependencies မှ ဖယ်ရှားထားသည်။ Unused `app/components/backuo.jsx` နှင့် `app/(tabs)/_layout.tsx` ရှိ unused `styles` ကိုလည်း ဖယ်ရှားထားသည်။ Backup file ကြောင့် ပေါ်နေသော `/components/backuo` route မပါဝင်တော့ပါ။
    - **NativeWind စစ်ပြီး:** `tsconfig.json` တွင် `nativewind-env.d.ts` reference မရှိတော့ကြောင်း အတည်ပြုထားသည်။
    - **စစ်ဆေးပြီး:** `npx tsc --noEmit`၊ `EXPO_OFFLINE=1 npx expo install --check`၊ package/lockfile consistency၊ `npm ls` နှင့် iOS/Android native autolinking checks အောင်မြင်သည်။ `EXPO_OFFLINE=1 npx expo export --platform all --clear --max-workers 2 --output-dir /tmp/komin-phase43-export` ဖြင့် Android/iOS Hermes bundles နှင့် Web static routes 14 ခုကို export လုပ်နိုင်သည်။ `git diff --check` လည်း အောင်မြင်သည်။
-   - **ဆက်လုပ်ရန်:** Packages များ အသင့်ဖြစ်ပြီး roadmap Phase 2 တွင် screens များကို `expo-image` ပြောင်းသုံးရန်၊ Phase 3 တွင် cart/wishlist persistence ကို AsyncStorage နှင့် ချိတ်ရန် ကျန်သည်။ Custom development client သုံးပါက native modules အသစ်များ ပါဝင်စေရန် rebuild လုပ်ရန်။ Device/simulator runtime ကို မစမ်းသပ်ရသေးပါ။
+   - **ဆက်လုပ်ရန်:** Image migration ကို Phase 2.1 တွင် ပြီးထားပြီး Phase 3 တွင် cart/wishlist persistence ကို AsyncStorage နှင့် ချိတ်ရန် ကျန်သည်။ Custom development client သုံးပါက native modules အသစ်များ ပါဝင်စေရန် rebuild လုပ်ရန်။ Device/simulator runtime ကို မစမ်းသပ်ရသေးပါ။
 4. **Expo SDK Version Status — SDK 58 သို့ upgrade ပြီး (2026-12-10)**
    - **Status ပြင်ဆင်ချက်:** မူလမှတ်ချက်ရှိ SDK 54 ကို လက်ရှိ release ဟု ယူဆ၍ မရတော့ပါ။ [Expo maintenance policy](https://expo.dev/changelog/sdk-57) အရ SDK 54 critical-fix window သည် 2026 September/October အထိသာ ဖြစ်ပြီး [SDK 58](https://expo.dev/changelog/sdk-58) ကို 2026-10-15 တွင် ထုတ်ပြန်ထားသည်။ စစ်ဆေးသည့်နေ့ npm registry ၏ `latest` သည် `58.1.2` ဖြစ်သည်။
    - **အဆင့်လိုက် ရွှေ့ပြောင်းမှု:** အသုံးပြုသူ ရွေးချယ်ထားသည့် SDK 58 target သို့ [Expo upgrade လမ်းညွှန်](https://docs.expo.dev/workflow/upgrading-expo-sdk-walkthrough/) အတိုင်း major တစ်ဆင့်စီ dependency alignment နှင့် TypeScript check လုပ်ပြီး ရွှေ့ထားသည်။
@@ -136,5 +140,5 @@
 | အဆင့် | ဦးစားပေး | လုပ်ဆောင်ရန် |
 |---|---|---|
 | **Phase 1** | **Critical Bugs & TS** | `collection/[category].tsx` navigation bug (`/cart` -> `/product/[id]`), `product/[id].tsx` missing `rating`/`reviews` & image width `400` fix, `tsc --noEmit` error 36 ခု ရှင်းလင်းခြင်း |
-| **Phase 2** | **Performance** | `CustomTabBar.tsx` မှ `console.log` ဖယ်ရှားခြင်း, `expo-image` ပြောင်းသုံးခြင်း, `ScrollView + .map()` များကို `FlatList` ပြောင်းခြင်း, Zustand selector များ optimize လုပ်ခြင်း, Reanimated/Worklets mismatch ဖြေရှင်းခြင်း |
+| **Phase 2** | **Performance** | **2.1 Image optimization/cache ပြီးစီး**။ ဆက်လုပ်ရန်: `ScrollView + .map()` များကို `FlatList` ပြောင်းခြင်း၊ Zustand selectors နှင့် search optimization။ Tab bar logging နှင့် Reanimated/Worklets ကို ယခင်အဆင့်များတွင် ဖြေရှင်းထားသည်။ |
 | **Phase 3** | **UX & Data** | Shared `products` data/API layer ထားခြင်း, Currency (`MMK`) တစ်မျိုးတည်းညှိခြင်း, Cart/Wishlist persistence (`AsyncStorage`), Checkout flow နှင့် Modal back button ထည့်ခြင်း, Tab bar safe-area & bottom padding ညှိခြင်း |

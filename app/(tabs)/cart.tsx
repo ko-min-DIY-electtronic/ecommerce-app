@@ -1,13 +1,13 @@
 import {
   View,
   Text,
-  Image,
   StyleSheet,
   Pressable,
   ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { RemoteImage } from '../../components/RemoteImage';
 import { useCartStore } from '../../store/cartStore';
 
 export default function Cart() {
@@ -33,7 +33,12 @@ export default function Cart() {
       <ScrollView style={styles.cartList}>
         {items.map((item) => (
           <View key={item.id} style={styles.cartItem}>
-            <Image source={{ uri: item.image }} style={styles.itemImage} />
+            <RemoteImage
+              uri={item.image}
+              size="thumbnail"
+              alt={item.name}
+              style={styles.itemImage}
+            />
             <View style={styles.itemDetails}>
               <Text style={styles.itemName}>{item.name}</Text>
               <Text style={styles.itemPrice}>${item.price}</Text>
