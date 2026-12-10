@@ -39,9 +39,9 @@
    - **Long-list စမ်းသပ်မှု:** Repository အပြင် `/tmp` fixture copy တွင် Home products 203 ခု၊ Cart items 200 ခု၊ Collection products 202 ခု၊ Profile orders 202 ခုနှင့် gallery photos 100 ခုဖြင့် Web export စမ်းထားသည်။ List လေးခုလုံး နောက်ဆုံး fixture item 200 အထိ scroll လုပ်နိုင်သည်။ ထပ်ဖြည့် fixture texts 200 ခုအနက် တစ်ပြိုင်နက် DOM တွင် တွေ့ရသည့် အများဆုံးအရေအတွက်သည် Home 17၊ Cart 31၊ Collection 32၊ Profile 37 ဖြစ်ပြီး gallery တွင် photo 100 သို့ ရောက်ချိန် image/placeholder DOM nodes 5 ခုသာ ရှိသည်။ Runtime error နှင့် virtualization warning မတွေ့ပါ။ Fixture data ကို app source တွင် မထည့်ထားပါ။
    - **ထပ်စမ်းရန်:** အထက်ပါ mount counts သည် browser စမ်းသပ်မှုဖြစ်ပြီး native FPS/memory benchmark မဟုတ်ပါ။ Device/simulator တွင် fast scrolling၊ image loading နှင့် frame timing ကို ထပ်စစ်ရန် ကျန်သည်။
 
-3. **`CustomTabBar` Render တိုင်း `console.log` ထုတ်နေခြင်း**
-   - `app/components/CustomTabBar.tsx` (line 30) တွင် `state.routes.map(...)` ထဲ၌ `console.log(route)` ပါနေသည်။
-   - Cart item ပြောင်းတိုင်း `TabLayout` re-render ဖြစ်ပြီး route object ကြီး 4 ခုကို JS thread ပေါ်တွင် ထပ်ခါတလဲလဲ log ထုတ်နေသဖြင့် UI responsiveness ကို နှေးစေသည်။
+3. **`CustomTabBar` Render တိုင်း `console.log` ထုတ်နေခြင်း — Phase 2.3 ပြီးစီး (2026-12-10)**
+   - **ပြင်ပြီး:** SDK 58 upgrade commit `7ba9d95` တွင် `CustomTabBar` ကို `components/CustomTabBar.tsx` သို့ ရွှေ့စဉ် `state.routes.map(...)` အတွင်းရှိ `console.log(route)` ကို ဖယ်ရှားခဲ့သည်။ လက်ရှိ `fix/phase-2-performance` branch တွင် ထိုပြင်ဆင်ချက် ပါဝင်ပြီး tab bar နှင့် tab layout source နှစ်ခုစလုံးတွင် `console.*` call မရှိကြောင်း စစ်ထားသည်။
+   - **Cart badge:** `app/(tabs)/_layout.tsx` သည် cart item စုစုပေါင်းကို store မှ ယူပြီး `CustomTabBar` သို့ ပေးသည်။ Phase 2.2 browser စမ်းသပ်မှုတွင် item ထည့်ခြင်း၊ quantity ပြောင်းခြင်းနှင့် ဖယ်ရှားခြင်းတို့အပြီး badge update ကို စစ်ထားသည်။
 
 4. **Reanimated & Worklets Version Mismatch နှင့် မလိုအပ်သော Babel Plugin Overhead**
    - `app/components/CustomTabBar.tsx` (line 7) တွင် `// Temporarily disabled Reanimated due to Worklets version mismatch` ဟု ပိတ်ထားသော်လည်း `babel.config.js` (line 13) တွင် `'react-native-reanimated/plugin'` ကို ဖွင့်ထားဆဲဖြစ်ပြီး `react-native-reanimated` (`4.1.6`) နှင့် `react-native-worklets` (`0.7.1`) တို့ ပါဝင်နေဆဲဖြစ်သည်။
@@ -143,5 +143,5 @@
 | အဆင့် | ဦးစားပေး | လုပ်ဆောင်ရန် |
 |---|---|---|
 | **Phase 1** | **Critical Bugs & TS** | `collection/[category].tsx` navigation bug (`/cart` -> `/product/[id]`), `product/[id].tsx` missing `rating`/`reviews`, `tsc --noEmit` error 36 ခု ရှင်းလင်းခြင်း။ Gallery width ကို Phase 2.2 တွင် ပြင်ပြီး။ |
-| **Phase 2** | **Performance** | **2.1 Image optimization/cache နှင့် 2.2 FlatList migration ပြီးစီး**။ ဆက်လုပ်ရန်: Zustand selectors နှင့် search optimization။ Tab bar logging နှင့် Reanimated/Worklets ကို ယခင်အဆင့်များတွင် ဖြေရှင်းထားသည်။ |
+| **Phase 2** | **Performance** | **2.1 Image optimization/cache၊ 2.2 FlatList migration နှင့် 2.3 Tab bar logging ပြီးစီး**။ Reanimated/Worklets ကို Phase 4.2 နှင့် 4.4 တွင် ညှိပြီး။ ဆက်လုပ်ရန်မှာ Zustand selectors နှင့် search optimization ဖြစ်သည်။ |
 | **Phase 3** | **UX & Data** | Shared `products` data/API layer ထားခြင်း, Currency (`MMK`) တစ်မျိုးတည်းညှိခြင်း, Cart/Wishlist persistence (`AsyncStorage`), Checkout flow နှင့် Modal back button ထည့်ခြင်း, Tab bar safe-area & bottom padding ညှိခြင်း |
