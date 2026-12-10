@@ -1,3 +1,4 @@
+import { formatCurrency } from '../../utils/currency';
 import { useLocalSearchParams, router } from 'expo-router';
 import {
   View,
@@ -256,7 +257,7 @@ export default function ProductDetail() {
               {hasReviews && <Text style={styles.reviews}>({reviews} reviews)</Text>}
             </View>
           )}
-          <Text style={styles.price}>${product.price}</Text>
+          <Text style={styles.price}>{formatCurrency(product.price)}</Text>
           <Text style={styles.description}>{product.description}</Text>
 
           {product.specs.length > 0 && (

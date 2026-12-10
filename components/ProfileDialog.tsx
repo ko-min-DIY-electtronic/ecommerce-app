@@ -1,3 +1,4 @@
+import { formatCurrency } from '../utils/currency';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useProfileStore } from '../store/profileStore';
@@ -73,7 +74,7 @@ export function ProfileDialog({ content, onClose }: { content: ProfileDialogCont
                 <Text style={styles.note}>Sample order #{content.id} • {content.date}</Text>
                 <Text style={styles.label}>{content.status}</Text>
                 {content.items.map((item, index) => <Text key={index} style={styles.label}>{item.quantity} × {item.name}</Text>)}
-                <Text style={styles.label}>Total: ${content.total.toFixed(2)}</Text>
+                <Text style={styles.label}>Total: {formatCurrency(content.total)}</Text>
                 <Text style={styles.note}>This sample order is separate from your demo checkout confirmations.</Text>
               </>
             )}

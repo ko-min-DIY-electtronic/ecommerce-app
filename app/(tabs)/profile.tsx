@@ -1,3 +1,4 @@
+import { formatCurrency } from '../../utils/currency';
 import { View, Text, StyleSheet, Pressable, FlatList } from 'react-native';
 import { RemoteImage } from '../../components/RemoteImage';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -138,7 +139,7 @@ export default function Profile() {
                   {item.quantity}x {item.name}
                 </Text>
               ))}
-              <Text style={styles.orderTotal}>Total: ${order.total}</Text>
+              <Text style={styles.orderTotal}>Total: {formatCurrency(order.total)}</Text>
             </Pressable>
           </View>
         )}

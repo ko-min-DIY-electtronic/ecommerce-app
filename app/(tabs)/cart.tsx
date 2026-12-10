@@ -1,3 +1,4 @@
+import { formatCurrency } from '../../utils/currency';
 import {
   View,
   Text,
@@ -51,7 +52,7 @@ export default function Cart() {
             />
             <View style={styles.itemDetails}>
               <Text style={styles.itemName}>{item.name}</Text>
-              <Text style={styles.itemPrice}>${item.price}</Text>
+              <Text style={styles.itemPrice}>{formatCurrency(item.price)}</Text>
               <View style={styles.quantityContainer}>
                 <Pressable
                   style={styles.quantityButton}
@@ -85,7 +86,7 @@ export default function Cart() {
       <View style={styles.footer}>
         <View style={styles.totalContainer}>
           <Text style={styles.totalLabel}>Total:</Text>
-          <Text style={styles.totalAmount}>${getTotalPrice().toFixed(2)}</Text>
+          <Text style={styles.totalAmount}>{formatCurrency(getTotalPrice())}</Text>
         </View>
         <Pressable
           accessibilityRole="button"

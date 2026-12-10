@@ -1,3 +1,4 @@
+import { formatCurrency } from '../utils/currency';
 import {
   View,
   Text,
@@ -63,7 +64,7 @@ export default function Favorites() {
               <Text style={styles.brandName}>{item.brand}</Text>
               <Text style={styles.productName}>{item.name}</Text>
               <Text style={styles.productPrice}>
-                {item.price.toLocaleString()} MMK
+                {formatCurrency(item.price)}
               </Text>
               <View style={styles.actions}>
                 <Pressable

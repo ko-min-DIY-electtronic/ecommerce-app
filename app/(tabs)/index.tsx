@@ -1,3 +1,4 @@
+import { formatCurrency } from '../../utils/currency';
 import {
   FlatList,
   View,
@@ -155,7 +156,7 @@ export default function Home() {
             {product.name}
           </Text>
           <Text style={styles.productPrice as TextStyle}>
-            {product.price.toLocaleString()} MMK
+            {formatCurrency(product.price)}
           </Text>
         </View>
       </Pressable>

@@ -1,3 +1,4 @@
+import { formatCurrency } from '../../utils/currency';
 import { useEffect, useMemo, useState } from 'react';
 import {
   View,
@@ -74,7 +75,7 @@ const renderProduct: ListRenderItem<Product> = ({ item }) => (
       />
       <View style={styles.productInfo}>
         <Text style={styles.productName}>{item.name}</Text>
-        <Text style={styles.productPrice}>${item.price}</Text>
+        <Text style={styles.productPrice}>{formatCurrency(item.price)}</Text>
       </View>
     </Pressable>
   </Link>

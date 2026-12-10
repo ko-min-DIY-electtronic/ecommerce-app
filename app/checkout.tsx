@@ -1,3 +1,4 @@
+import { formatCurrency } from '../utils/currency';
 import { useRef, useState } from 'react';
 import {
   FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet,
@@ -118,16 +119,16 @@ export default function Checkout() {
                 <RemoteImage uri={item.image} size="thumbnail" alt={item.name} style={styles.image} />
                 <View style={styles.itemDetails}>
                   <Text style={styles.label}>{item.name}</Text>
-                  <Text style={styles.muted}>{item.quantity} × ${item.price.toFixed(2)}</Text>
+                  <Text style={styles.muted}>{item.quantity} × {formatCurrency(item.price)}</Text>
                 </View>
-                <Text style={styles.label}>${(item.price * item.quantity).toFixed(2)}</Text>
+                <Text style={styles.label}>{formatCurrency(item.price * item.quantity)}</Text>
               </View>
             )}
             ListFooterComponent={
               <View>
                 <View style={styles.total}>
                   <Text style={styles.title}>Total</Text>
-                  <Text style={styles.title}>${(order ? order.total : total).toFixed(2)}</Text>
+                  <Text style={styles.title}>{formatCurrency(order ? order.total : total)}</Text>
                 </View>
                 <Pressable
                   accessibilityRole="button"

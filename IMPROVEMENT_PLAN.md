@@ -97,8 +97,9 @@
    - TypeScript၊ Web export နှင့် `git diff --check` အောင်မြင်သည်။ `390 × 844` browser viewport တွင် category သုံးခုလုံး၏ ပုံထောင့်၊ နာမည်၊ Shop Now နေရာတို့ကို နှိပ်၍ စုစုပေါင်း 9 ကြိမ် route စစ်ထားသည်။ Back တစ်ကြိမ်ဖြင့် Home ပြန်ရပြီး Enter keyboard activation လည်း အလုပ်လုပ်သည်။ Runtime error မတွေ့ပါ။
 
 ### 3.2 Data, Currency & Persistence ပြဿနာများ
-9. **ငွေကြေးယူနစ် (Currency) မတူညီခြင်း**
-   - `index.tsx`, `collection/[category].tsx`, `favorites.tsx` တို့တွင် `MMK` ဟုပြပြီး `search.tsx`, `cart.tsx`, `profile.tsx`, `product/[id].tsx` တို့တွင် `$` ဟု ပြနေသည်။ တစ်ခုတည်း (ဥပမာ `MMK`) ဖြစ်အောင် ညှိသင့်သည်။
+9. **ငွေကြေးယူနစ် (Currency) မတူညီခြင်း — Phase 3.2.9 ပြင်ပြီး (2026-12-10)**
+   - `utils/currency.ts` ၏ shared formatter ဖြင့် Home၊ Search၊ Collection၊ Product Detail၊ Favorites၊ Cart၊ Profile/sample orders နှင့် demo checkout/confirmation အားလုံးကို `1,234.50 MMK` ပုံစံညှိထားသည်။ လက်ရှိ demo numeric amounts ကို ဆက်သုံးပြီး exchange-rate conversion မလုပ်ထားပါ။
+   - Zero၊ thousands grouping၊ decimal places၊ quantity total နှင့် floating-point display ကို စစ်ထားသည်။ TypeScript၊ Android/iOS/Web export နှင့် `git diff --check` အောင်မြင်သည်။ Browser တွင် screen/flow 10 နေရာ၏ MMK display၊ cart quantity 2 ၏ `599.98 MMK` နှင့် confirmation total ကို စစ်ပြီး runtime error မတွေ့ပါ။
 10. **Product Data များ Screen အလိုက် ကွဲလွဲနေခြင်း**
     - `search.tsx` / `product/[id].tsx` တွင် ID `6` သည် `Wireless Earbuds` ဖြစ်ပြီး `collection/[category].tsx` တွင် ID `6` သည် `Leather Wallet` ဖြစ်နေသည်။ ထို့အပြင် `collection/[category].tsx` ရှိ ID `11` (`Luxury Perfume`) သည် `product/[id].tsx` တွင် မရှိသဖြင့် `Product not found` ဖြစ်မည်။ Shared data source (`data/products.ts` သို့မဟုတ် API) တစ်ခုတည်းသို့ စုစည်းသင့်သည်။
 11. **Cart နှင့် Wishlist Data များ App ပိတ်လျှင် ပျောက်သွားခြင်း**

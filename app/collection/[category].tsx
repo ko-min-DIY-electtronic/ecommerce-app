@@ -1,3 +1,4 @@
+import { formatCurrency } from '../../utils/currency';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import ShoppingCart from '../../assets/images/bag.png';
 import {
@@ -123,7 +124,7 @@ export default function Collection() {
                   {product.name}
                 </Text>
                 <Text style={styles.productPrice as TextStyle}>
-                  {product.price.toLocaleString()} MMK
+                  {formatCurrency(product.price)}
                 </Text>
               </View>
             </Pressable>
