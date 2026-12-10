@@ -13,7 +13,8 @@ import { useWishlistStore } from '../store/wishlistStore';
 import { useCartStore } from '../store/cartStore';
 
 export default function Favorites() {
-  const { items, removeItem } = useWishlistStore();
+  const items = useWishlistStore((state) => state.items);
+  const removeItem = useWishlistStore((state) => state.removeItem);
   const addToCart = useCartStore((state) => state.addItem);
 
   if (items.length === 0) {

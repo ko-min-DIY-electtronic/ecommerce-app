@@ -12,10 +12,9 @@ import {
 import ShoppingCart from '../../assets/images/bag.png';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { RemoteImage } from '../../components/RemoteImage';
+import { WishlistButton } from '../../components/WishlistButton';
 import { useCartStore } from '../../store/cartStore';
-import { useWishlistStore } from '../../store/wishlistStore';
 import { createGridRows, type GridRow } from '../../utils/gridRows';
 
 const CATEGORIES = [
@@ -91,7 +90,6 @@ const HOME_ROWS: HomeRow[] = [
 
 export default function Home() {
   const addItem = useCartStore((state) => state.addItem);
-  const { items: wishlistItems, addItem: toggleWishlist, isInWishlist } = useWishlistStore();
 
   const handleShopNow = (slug: string) => {
     router.push(`/collection/${slug}`);
@@ -143,25 +141,7 @@ export default function Home() {
             alt={product.name}
             style={styles.productImage as ImageStyle}
           />
-          <Pressable
-            style={[
-              styles.wishlistButton as ViewStyle,
-              isInWishlist(product.id) &&
-                (styles.wishlistButtonActive as ViewStyle),
-            ]}
-            onPress={(e) => {
-              e.stopPropagation();
-              toggleWishlist(product);
-            }}
-          >
-            <Ionicons
-              name={
-                isInWishlist(product.id) ? 'heart' : 'heart-outline'
-              }
-              size={20}
-              color={isInWishlist(product.id) ? '#FF3B30' : '#000000'}
-            />
-          </Pressable>
+          <WishlistButton product={product} />
         </View>
         <View style={styles.productInfo as ViewStyle}>
           <Text style={styles.brandName as TextStyle}>
@@ -203,7 +183,6 @@ export default function Home() {
       <FlatList
         data={HOME_ROWS}
         keyExtractor={(item) => `${item.type}:${item.key}`}
-        extraData={wishlistItems}
         style={styles.feed as ViewStyle}
         contentContainerStyle={styles.feedContent}
         initialNumToRender={4}
@@ -361,25 +340,6 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   } as ImageStyle,
-  wishlistButton: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  } as ViewStyle,
-  wishlistButtonActive: {
-    backgroundColor: '#FFF0F0',
-  } as ViewStyle,
   productInfo: {
     padding: 12,
   } as ViewStyle,

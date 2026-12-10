@@ -11,7 +11,10 @@ import { RemoteImage } from '../../components/RemoteImage';
 import { useCartStore } from '../../store/cartStore';
 
 export default function Cart() {
-  const { items, removeItem, updateQuantity, getTotalPrice } = useCartStore();
+  const items = useCartStore((state) => state.items);
+  const removeItem = useCartStore((state) => state.removeItem);
+  const updateQuantity = useCartStore((state) => state.updateQuantity);
+  const getTotalPrice = useCartStore((state) => state.getTotalPrice);
 
   if (items.length === 0) {
     return (

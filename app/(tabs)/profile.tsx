@@ -32,15 +32,23 @@ const ORDERS = [
   },
 ];
 
-export default function Profile() {
-  const wishlistItems = useWishlistStore((state) => state.items);
+function FavoritesBadge() {
+  const count = useWishlistStore((state) => state.items.length);
+  if (count === 0) return null;
 
+  return (
+    <View style={styles.badge}>
+      <Text style={styles.badgeText}>{count}</Text>
+    </View>
+  );
+}
+
+export default function Profile() {
   return (
     <SafeAreaView style={styles.container}>
       <FlatList
         data={ORDERS}
         keyExtractor={(order) => order.id.toString()}
-        extraData={wishlistItems}
         style={styles.list}
         contentContainerStyle={styles.listContent}
         initialNumToRender={4}
@@ -75,11 +83,7 @@ export default function Profile() {
                 onPress={() => router.push('/favorites')}>
                 <Ionicons name="heart-outline" size={24} color="#FFFFFF" />
                 <Text style={styles.menuItemText}>Favorites</Text>
-                {wishlistItems.length > 0 && (
-                  <View style={styles.badge}>
-                    <Text style={styles.badgeText}>{wishlistItems.length}</Text>
-                  </View>
-                )}
+                <FavoritesBadge />
                 <Ionicons name="chevron-forward" size={24} color="#666666" />
               </Pressable>
               <Pressable style={styles.menuItem}>

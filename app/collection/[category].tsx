@@ -15,9 +15,9 @@ import { Link } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { RemoteImage } from '../../components/RemoteImage';
+import { WishlistButton } from '../../components/WishlistButton';
 import { useCartStore } from '../../store/cartStore';
 import { router } from 'expo-router';
-import { useWishlistStore } from '../../store/wishlistStore';
 
 const PRODUCTS_BY_CATEGORY = {
   electronics: [
@@ -84,7 +84,6 @@ const CATEGORY_TITLES = {
 };
 
 export default function Collection() {
-  const { items: wishlistItems, addItem: toggleWishlist, isInWishlist } = useWishlistStore();
   const handleProductPress = (productId: number) => {
     router.push(`/cart`);
   };
@@ -112,7 +111,6 @@ export default function Collection() {
         data={products}
         numColumns={2}
         keyExtractor={(item) => item.id.toString()}
-        extraData={wishlistItems}
         style={styles.list}
         contentContainerStyle={styles.productList}
         columnWrapperStyle={styles.productRow}
@@ -132,23 +130,7 @@ export default function Collection() {
                   alt={product.name}
                   style={styles.productImage as ImageStyle}
                 />
-                <Pressable
-                  style={[
-                    styles.wishlistButton as ViewStyle,
-                    isInWishlist(product.id) &&
-                      (styles.wishlistButtonActive as ViewStyle),
-                  ]}
-                  onPress={(e) => {
-                    e.stopPropagation();
-                    toggleWishlist(product);
-                  }}
-                >
-                  <Ionicons
-                    name={isInWishlist(product.id) ? 'heart' : 'heart-outline'}
-                    size={20}
-                    color={isInWishlist(product.id) ? '#FF3B30' : '#000000'}
-                  />
-                </Pressable>
+                <WishlistButton product={product} />
               </View>
               <View style={styles.productInfo as ViewStyle}>
                 <Text style={styles.brandName as TextStyle}>
@@ -243,25 +225,6 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   } as ImageStyle,
-  wishlistButton: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  } as ViewStyle,
-  wishlistButtonActive: {
-    backgroundColor: '#FFF0F0',
-  } as ViewStyle,
   productInfo: {
     padding: 12,
   } as ViewStyle,
