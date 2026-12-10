@@ -23,7 +23,7 @@ interface Product {
   reviews?: number;
 }
 
-const PRODUCTS: Record<number, Product> = {
+const PRODUCTS: Partial<Record<number, Product>> = {
   1: {
     id: 1,
     name: 'Premium Wireless Headphones',
@@ -163,6 +163,19 @@ export default function ProductDetail() {
   const product = PRODUCTS[Number(id)];
   const addItem = useCartStore((state) => state.addItem);
 
+  if (!product) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <Text style={styles.errorText}>Product not found</Text>
+      </SafeAreaView>
+    );
+  }
+
+  const rating = product.rating;
+  const hasRating = typeof rating === 'number' && Number.isFinite(rating) && rating >= 0 && rating <= 5;
+  const reviews = product.reviews;
+  const hasReviews = typeof reviews === 'number' && Number.isSafeInteger(reviews) && reviews >= 0;
+
   const handleAddToCart = () => {
     addItem({
       id: product.id,
@@ -172,14 +185,6 @@ export default function ProductDetail() {
     });
     router.push('/cart');
   };
-
-  if (!product) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <Text style={styles.errorText}>Product not found</Text>
-      </SafeAreaView>
-    );
-  }
 
   return (
     <SafeAreaView style={styles.container}>
@@ -193,23 +198,25 @@ export default function ProductDetail() {
         {/* Product Info */}
         <View style={styles.productInfo}>
           <Text style={styles.productName}>{product.name}</Text>
-          {product.rating !== undefined && (
+          {(hasRating || hasReviews) && (
             <View style={styles.ratingContainer}>
-              <View style={styles.stars}>
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <Ionicons
-                    key={star}
-                    name={
-                      star <= Math.floor(product.rating ?? 0)
-                        ? 'star'
-                        : 'star-outline'
-                    }
-                    size={20}
-                    color="#FFD700"
-                  />
-                ))}
-              </View>
-              <Text style={styles.reviews}>({product.reviews ?? 0} reviews)</Text>
+              {hasRating && (
+                <View style={styles.stars} accessibilityLabel={`Rated ${rating} out of 5`}>
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <Ionicons
+                      key={star}
+                      name={
+                        star <= Math.floor(rating)
+                          ? 'star'
+                          : 'star-outline'
+                      }
+                      size={20}
+                      color="#FFD700"
+                    />
+                  ))}
+                </View>
+              )}
+              {hasReviews && <Text style={styles.reviews}>({reviews} reviews)</Text>}
             </View>
           )}
           <Text style={styles.price}>${product.price}</Text>

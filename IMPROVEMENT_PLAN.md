@@ -72,8 +72,10 @@
 2. **Collection Screen တွင် Scroll ဆွဲမရခြင်း — Phase 3.1.2 ပြန်စစ်ပြီး (2026-12-10)**
    - Phase 2.2 တွင် ပြောင်းထားသည့် two-column `FlatList` က Collection header အောက်ရှိ နေရာကို `flex: 1` ဖြင့် ယူထားသည်။ လက်ရှိ category တစ်ခုတွင် product နှစ်ခုသာရှိ၍ row တစ်တန်းက viewport ထဲ ဆံ့လျှင် scroll လုပ်စရာမရှိပါ။
    - လက်ရှိ branch ကို အခြေခံထားသည့် ယာယီ Web copy တွင် products 33 ခုဖြင့် `390 × 844` viewport မှာ စမ်းထားသည်။ Header နေရာမရွှေ့ဘဲ နောက်ဆုံး odd card ကို မြင်ရသည်အထိ scroll ဆင်းနိုင်ပြီး ထိပ်သို့ ပြန်တက်ကာ product detail ဖွင့်နိုင်သည်။ TypeScript နှင့် Web fixture export အောင်မြင်ပြီး browser runtime error မတွေ့ပါ။ လက်ရှိ scroll implementation တွင် ထပ်ပြင်စရာ မတွေ့ပါ။
-3. **Product Detail Modal တွင် Crash / `undefined` ပြသည့် Bug**
-   - `app/product/[id].tsx` (lines 78–135, 189, 196): Product ID `4`, `5`, `6` တို့တွင် `rating` နှင့် `reviews` fields များ မပါဝင်ပါ။ ထို့ကြောင့် `Math.floor(product.rating)` သည် `NaN` ဖြစ်ပြီး `(undefined reviews)` ပုံစံ ဖြစ်နေသည်။
+3. **Product Detail Modal တွင် Crash / `undefined` ပြသည့် Bug — Phase 3.1.3 ပြင်ပြီး (2026-12-10)**
+   - လက်ရှိ code တွင် missing rating ကို ဖုံးထားသည့် guard ရှိပြီးသားဖြစ်သည်။ Rating နှင့် reviews ကို သီးခြားစစ်ပြီး finite rating `0–5` နှင့် non-negative safe-integer review count ရှိမှ ပြသည်။ Missing reviews ကို `0` ဟု မယူဆတော့ဘဲ တကယ်ပေးထားသည့် zero ကိုသာ ပြသည်။ Rating stars တွင် screen reader label ပါသည်။
+   - Product lookup type ကို unknown ID တွင် `undefined` ဖြစ်နိုင်ကြောင်း ဖော်ပြပြီး Product not found guard အပြီးမှ Add-to-Cart handler တည်ဆောက်သည်။
+   - Component render/handler စမ်းသပ်မှုတွင် product 8 ခု၊ unknown/malformed/missing ID နှင့် missing/zero/invalid rating/review combinations 8 မျိုးကို စစ်ထားသည်။ ပစ္စည်းမှန် cart ထဲဝင်ပြီး `undefined`၊ `NaN` နှင့် `Infinity` text မပေါ်ကြောင်း အောင်မြင်သည်။ TypeScript၊ `git diff --check` နှင့် Android/iOS/Web export အောင်မြင်သည်။ Native device modal runtime ကို မစမ်းသပ်ရသေးပါ။
 4. **Product Detail Image Gallery Width ကို `400` Fix ထားခြင်း — Phase 2.2 တွင် ပြင်ပြီး**
    - `components/ProductImageGallery.tsx` က container width ကို measure လုပ်၍ page width/offset ကို တွက်ပေးသည်။ Gallery height `400` ကို ဆက်ထိန်းထားပြီး resize ဖြစ်သည့်အခါ လက်ရှိ photo ကို ဆက်ပြပေးသည်။
 5. **Product Detail Modal တွင် Close/Back Button နှင့် Wishlist Button မပါခြင်း**
@@ -153,6 +155,6 @@
 
 | အဆင့် | ဦးစားပေး | လုပ်ဆောင်ရန် |
 |---|---|---|
-| **Phase 1** | **Critical Bugs & TS** | `product/[id].tsx` missing `rating`/`reviews`, `tsc --noEmit` error 36 ခု ရှင်းလင်းခြင်း။ Gallery width ကို Phase 2.2၊ Collection navigation ကို Phase 3.1.1 တွင် ပြင်ပြီး။ |
+| **Phase 1** | **Critical Bugs & TS** | မူလ TypeScript errors ကို SDK upgrade တွင် ရှင်းပြီး လက်ရှိ check အောင်မြင်သည်။ Gallery width ကို Phase 2.2၊ Collection navigation ကို Phase 3.1.1၊ missing `rating`/`reviews` ကို Phase 3.1.3 တွင် ပြင်ပြီး။ |
 | **Phase 2** | **Performance** | **2.1 Image optimization/cache၊ 2.2 FlatList migration၊ 2.3 Tab bar logging၊ 2.4 Reanimated/Worklets compatibility၊ 2.5 Zustand selectors နှင့် 2.6 Search debounce/memoization ပြီးစီး**။ |
 | **Phase 3** | **UX & Data** | Shared `products` data/API layer ထားခြင်း, Currency (`MMK`) တစ်မျိုးတည်းညှိခြင်း, Cart/Wishlist persistence (`AsyncStorage`), Checkout flow နှင့် Modal back button ထည့်ခြင်း, Tab bar safe-area & bottom padding ညှိခြင်း |
