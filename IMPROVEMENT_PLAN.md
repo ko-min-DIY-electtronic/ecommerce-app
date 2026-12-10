@@ -104,8 +104,11 @@
     - `data/products.ts` တွင် product 8 ခုနှင့် category metadata ကို စုထားသည်။ Home featured list၊ Search၊ Collection နှင့် Product Detail က catalog တစ်ခုတည်းကို သုံးသည်။ Primary image ကို gallery ပထမပုံမှ ဆင်းသက်ပေးပြီး cart/wishlist ထဲသို့ လိုအပ်သည့် snapshot fields သာ ကူးထည့်သည်။ မူလ wallet/perfume သီးသန့်ဖိုင်ကို ဖယ်ရှားထားသည်။
     - ID `6` သည် Earbuds၊ `7` သည် Wallet၊ `11` သည် Perfume ဖြစ်သည်။ Search တွင် product 8 ခုလုံး ရှာနိုင်ပြီး Electronics တွင် Speaker/Earbuds ပါသည်။ Home featured IDs `1,2,3` ကို ဆက်သုံးထားသည်။ Category/unknown ID lookup များတွင် empty list သို့မဟုတ် Product not found ပြသည်။
     - Unique IDs၊ category membership၊ lookup reference၊ primary/gallery image consistency၊ cart/wishlist snapshot နှင့် quantity merge checks အောင်မြင်သည်။ TypeScript၊ Android/iOS/Web export နှင့် `git diff --check` အောင်မြင်သည်။ Browser တွင် Search → Detail product 8 ခုလုံး၊ MMK prices၊ Collection Wallet/Electronics နှင့် Perfume Cart/Favorites flow ကို စစ်ပြီး runtime error မတွေ့ပါ။
-11. **Cart နှင့် Wishlist Data များ App ပိတ်လျှင် ပျောက်သွားခြင်း**
-    - `store/cartStore.ts` နှင့် `store/wishlistStore.ts` တို့တွင် Persistence (`AsyncStorage` / `MMKV`) မပါသေးပါ။
+11. **Cart နှင့် Wishlist Data များ App ပိတ်လျှင် ပျောက်သွားခြင်း — Phase 3.2.11 ပြင်ပြီး (2026-12-10)**
+    - Zustand `persist` နှင့် ရှိပြီးသား AsyncStorage ကို သုံး၍ `komin-cart` / `komin-wishlist` keys နှစ်ခုတွင် version `1` ဖြင့် items သာ သိမ်းသည်။ Quantity၊ remove၊ Wishlist toggle နှင့် demo checkout clear တို့ storage သို့ ဆက်သိမ်းသည်။ [Zustand persistence](https://zustand.docs.pmnd.rs/reference/integrations/persisting-store-data)
+    - Startup တွင် stores နှစ်ခု hydration ပြီးမှ shopping screens ပြသည်။ Saved items ၏ types၊ finite price၊ positive integer quantity နှင့် unique IDs ကို စစ်ပြီး store actions များကို လက်ရှိ code မှ ဆက်သုံးသည်။ Corrupt data / unsupported version / read failure ဖြစ်လျှင် Retry သို့မဟုတ် user ရွေးသည့် Reset saved cart and favorites ကို ပြသည်။
+    - Write များကို key အလိုက် အစဉ်လိုက်လုပ်ပြီး write failure ဖြစ်လျှင် နောက်ဆုံး snapshot ကို memory တွင် ထိန်းကာ Retry saving ပြသည်။ Profile/contact/delivery forms ကို ဤ storage ထဲ မသိမ်းပါ။
+    - Store restart စမ်းသပ်မှုတွင် quantity/total၊ remove/clear၊ items-only payload၊ read/write failure/retry နှင့် corrupt/future-version data မပျက်ကြောင်း အောင်မြင်သည်။ Browser reload တွင် cart quantity 2 / `599.98 MMK`၊ Favorites restore/removal နှင့် demo checkout clear ကို စစ်ထားသည်။ TypeScript၊ Android/iOS/Web export နှင့် `git diff --check` အောင်မြင်သည်။ Native device app restart/runtime ကို ထပ်စမ်းရန် ကျန်သည်။
 
 ### 3.3 Layout & Visual Design Polish
 12. **Floating Tab Bar နှင့် Bottom Content ထပ်နေခြင်း**
@@ -168,4 +171,4 @@
 |---|---|---|
 | **Phase 1** | **Critical Bugs & TS** | မူလ TypeScript errors ကို SDK upgrade တွင် ရှင်းပြီး လက်ရှိ check အောင်မြင်သည်။ Gallery width ကို Phase 2.2၊ Collection navigation ကို Phase 3.1.1၊ missing `rating`/`reviews` ကို Phase 3.1.3 တွင် ပြင်ပြီး။ |
 | **Phase 2** | **Performance** | **2.1 Image optimization/cache၊ 2.2 FlatList migration၊ 2.3 Tab bar logging၊ 2.4 Reanimated/Worklets compatibility၊ 2.5 Zustand selectors နှင့် 2.6 Search debounce/memoization ပြီးစီး**။ |
-| **Phase 3** | **UX & Data** | Shared local catalog နှင့် MMK formatting ပြီးစီး။ Demo checkout နှင့် Modal Close/Wishlist controls ထည့်ပြီး။ ဆက်လုပ်ရန်မှာ Cart/Wishlist persistence (`AsyncStorage`) နှင့် Tab bar safe-area/bottom padding ဖြစ်သည်။ |
+| **Phase 3** | **UX & Data** | Shared local catalog၊ MMK formatting နှင့် Cart/Wishlist AsyncStorage persistence ပြီးစီး။ Demo checkout နှင့် Modal Close/Wishlist controls ထည့်ပြီး။ ဆက်လုပ်ရန်မှာ Tab bar safe-area/bottom padding ဖြစ်သည်။ |

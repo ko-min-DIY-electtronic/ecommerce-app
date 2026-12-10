@@ -1,4 +1,7 @@
 import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { shoppingStorage } from './shoppingStorage';
+import { restoreCart } from './persistedItems';
 
 export interface CartItem {
   id: number;
@@ -18,7 +21,7 @@ interface CartStore {
   getTotalPrice: () => number;
 }
 
-export const useCartStore = create<CartStore>((set, get) => ({
+export const useCartStore = create<CartStore>()(persist((set, get) => ({
   items: [],
   clearCart: () => set({ items: [] }),
   addItem: ({ id, name, price, image }) => {
@@ -55,4 +58,12 @@ export const useCartStore = create<CartStore>((set, get) => ({
     const store = get();
     return store.items.reduce((total, item) => total + item.price * item.quantity, 0);
   },
+}), {
+  name: 'komin-cart',
+  version: 1,
+  migrate: () => { throw new Error('Unsupported saved cart version'); },
+  storage: createJSONStorage(() => shoppingStorage),
+  partialize: (state) => ({ items: state.items }),
+  skipHydration: true,
+  merge: (saved, current) => ({ ...current, items: restoreCart(saved) }),
 }));
