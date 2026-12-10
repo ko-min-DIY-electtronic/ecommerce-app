@@ -69,8 +69,9 @@
    - Product card နှိပ်လျှင် `/product/[id]` သို့ သက်ဆိုင်ရာ ID ဖြင့် ဝင်သည်။ `Add` နှိပ်လျှင် ပစ္စည်းကို cart ထဲထည့်ပြီး `/cart` ဖွင့်သည်။ Heart နှိပ်လျှင် wishlist ကို update လုပ်ပြီး Collection မှာပဲ နေသည်။
    - Leather Wallet ကို Wireless Earbuds ၏ ID `6` နှင့် မထပ်စေရန် ID `7` ပေးထားသည်။ Wallet နှင့် Luxury Perfume (ID `11`) တို့၏ အခြေခံ data ကို Collection နှင့် Product Detail က အတူသုံးသည်။
    - TypeScript နှင့် Web export အောင်မြင်သည်။ Browser တွင် Electronics၊ Fashion၊ Beauty မှ card ခြောက်ခုလုံး၊ Wishlist၊ Collection Add နှင့် Search မှ Wireless Earbuds route ကို စစ်ထားသည်။
-2. **Collection Screen တွင် Scroll ဆွဲမရခြင်း — Phase 2.2 တွင် ပြင်ပြီး**
-   - `app/collection/[category].tsx` ရှိ product grid ကို two-column `FlatList` ပြောင်းထားပြီး products 202 ခုပါ fixture ဖြင့် နောက်ဆုံး item အထိ scroll လုပ်နိုင်ကြောင်း စစ်ထားသည်။
+2. **Collection Screen တွင် Scroll ဆွဲမရခြင်း — Phase 3.1.2 ပြန်စစ်ပြီး (2026-12-10)**
+   - Phase 2.2 တွင် ပြောင်းထားသည့် two-column `FlatList` က Collection header အောက်ရှိ နေရာကို `flex: 1` ဖြင့် ယူထားသည်။ လက်ရှိ category တစ်ခုတွင် product နှစ်ခုသာရှိ၍ row တစ်တန်းက viewport ထဲ ဆံ့လျှင် scroll လုပ်စရာမရှိပါ။
+   - လက်ရှိ branch ကို အခြေခံထားသည့် ယာယီ Web copy တွင် products 33 ခုဖြင့် `390 × 844` viewport မှာ စမ်းထားသည်။ Header နေရာမရွှေ့ဘဲ နောက်ဆုံး odd card ကို မြင်ရသည်အထိ scroll ဆင်းနိုင်ပြီး ထိပ်သို့ ပြန်တက်ကာ product detail ဖွင့်နိုင်သည်။ TypeScript နှင့် Web fixture export အောင်မြင်ပြီး browser runtime error မတွေ့ပါ။ လက်ရှိ scroll implementation တွင် ထပ်ပြင်စရာ မတွေ့ပါ။
 3. **Product Detail Modal တွင် Crash / `undefined` ပြသည့် Bug**
    - `app/product/[id].tsx` (lines 78–135, 189, 196): Product ID `4`, `5`, `6` တို့တွင် `rating` နှင့် `reviews` fields များ မပါဝင်ပါ။ ထို့ကြောင့် `Math.floor(product.rating)` သည် `NaN` ဖြစ်ပြီး `(undefined reviews)` ပုံစံ ဖြစ်နေသည်။
 4. **Product Detail Image Gallery Width ကို `400` Fix ထားခြင်း — Phase 2.2 တွင် ပြင်ပြီး**
