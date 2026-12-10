@@ -78,8 +78,10 @@
    - Component render/handler စမ်းသပ်မှုတွင် product 8 ခု၊ unknown/malformed/missing ID နှင့် missing/zero/invalid rating/review combinations 8 မျိုးကို စစ်ထားသည်။ ပစ္စည်းမှန် cart ထဲဝင်ပြီး `undefined`၊ `NaN` နှင့် `Infinity` text မပေါ်ကြောင်း အောင်မြင်သည်။ TypeScript၊ `git diff --check` နှင့် Android/iOS/Web export အောင်မြင်သည်။ Native device modal runtime ကို မစမ်းသပ်ရသေးပါ။
 4. **Product Detail Image Gallery Width ကို `400` Fix ထားခြင်း — Phase 2.2 တွင် ပြင်ပြီး**
    - `components/ProductImageGallery.tsx` က container width ကို measure လုပ်၍ page width/offset ကို တွက်ပေးသည်။ Gallery height `400` ကို ဆက်ထိန်းထားပြီး resize ဖြစ်သည့်အခါ လက်ရှိ photo ကို ဆက်ပြပေးသည်။
-5. **Product Detail Modal တွင် Close/Back Button နှင့် Wishlist Button မပါခြင်း**
-   - `app/product/[id].tsx`: `presentation: 'modal'` ဖြစ်သော်လည်း header back/close button မပါသဖြင့် Web နှင့် Android အချို့နေရာများတွင် ပြန်ထွက်ရခက်သည်။ Heart/Wishlist button လည်း ထည့်သင့်သည်။
+5. **Product Detail Modal တွင် Close/Back Button နှင့် Wishlist Button မပါခြင်း — Phase 3.1.5 ပြင်ပြီး (2026-12-10)**
+   - Safe area အတွင်း fixed header တွင် 44px Close နှင့် Wishlist buttons ထည့်ထားသည်။ Close နှိပ်လျှင် previous screen ကို ပြန်သွားပြီး navigation history မရှိလျှင် Home ကို replace လုပ်သည်။ Product not found အခြေအနေတွင်လည်း Close ပါသည်။
+   - Product Detail က Home/Collection နှင့် အတူသုံးသည့် `WishlistButton` ကို သုံးထားသည်။ ရှိပြီးသား brand data ကို ထည့်ပေးပြီး brand မသိသော Speaker/Earbuds တို့အတွက် empty brand သုံးသည်။ Wishlist save/remove နှင့် Favorites screen တို့ ချက်ချင်းညီနေသည်။
+   - TypeScript၊ Android/iOS/Web export၊ browser Home → Detail → save → Close နှင့် Favorites → Detail → remove → Close စမ်းသပ်မှု အောင်မြင်သည်။ History ရှိ/မရှိ နှင့် unknown product Close fallback ကို component handler စမ်းသပ်မှုဖြင့် စစ်ထားသည်။ Native device runtime ကို မစမ်းသပ်ရသေးပါ။
 6. **Cart Screen တွင် Checkout Button ပိတ်ထားခြင်း**
    - `app/(tabs)/cart.tsx` (lines 75–77): `Proceed to Checkout` button ကို comment ပိတ်ထားသဖြင့် ဝယ်ယူမှု အဆုံးသတ်၍ မရပါ။
    - `quantity` လျှော့ရာတွင်လည်း `1` အောက် လျှော့၍မရဘဲ (line 44) `0` ဖြစ်လျှင် remove confirm လုပ်ပေးသည့် UX မရှိပါ။

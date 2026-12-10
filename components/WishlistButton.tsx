@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { useWishlistStore, type WishlistItem } from '../store/wishlistStore';
 
-export function WishlistButton({ product }: { product: WishlistItem }) {
+export function WishlistButton({ product, style }: { product: WishlistItem; style?: StyleProp<ViewStyle> }) {
   const isSaved = useWishlistStore((state) =>
     state.items.some((item) => item.id === product.id)
   );
@@ -13,7 +13,7 @@ export function WishlistButton({ product }: { product: WishlistItem }) {
       accessibilityLabel={
         isSaved ? `Remove ${product.name} from favorites` : `Add ${product.name} to favorites`
       }
-      style={[styles.button, isSaved && styles.active]}
+      style={[styles.button, isSaved && styles.active, style]}
       onPress={(event) => {
         event.stopPropagation();
         useWishlistStore.getState().addItem(product);

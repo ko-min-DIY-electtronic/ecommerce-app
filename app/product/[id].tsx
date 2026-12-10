@@ -9,12 +9,14 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { ProductImageGallery } from '../../components/ProductImageGallery';
+import { WishlistButton } from '../../components/WishlistButton';
 import { LEATHER_WALLET, LUXURY_PERFUME } from '../../data/collectionProducts';
 import { useCartStore } from '../../store/cartStore';
 
 interface Product {
   id: number;
   name: string;
+  brand?: string;
   price: number;
   description: string;
   specs: string[];
@@ -27,6 +29,7 @@ const PRODUCTS: Partial<Record<number, Product>> = {
   1: {
     id: 1,
     name: 'Premium Wireless Headphones',
+    brand: 'SoundTech',
     price: 299.99,
     description:
       'Experience crystal-clear sound with our premium wireless headphones. Featuring active noise cancellation, 30-hour battery life, and premium materials for ultimate comfort.',
@@ -48,6 +51,7 @@ const PRODUCTS: Partial<Record<number, Product>> = {
   2: {
     id: 2,
     name: 'Modern Minimalist Watch',
+    brand: 'TimeStyle',
     price: 199.99,
     description:
       'A timepiece that combines elegance with functionality. This minimalist watch features a scratch-resistant sapphire crystal, premium leather strap, and water resistance up to 50m.',
@@ -69,6 +73,7 @@ const PRODUCTS: Partial<Record<number, Product>> = {
   3: {
     id: 3,
     name: 'Designer Sunglasses',
+    brand: 'VisionStyle',
     price: 159.99,
     description:
       'Protect your eyes in style with these designer sunglasses. Featuring UV400 protection, polarized lenses, and a lightweight yet durable frame.',
@@ -90,6 +95,7 @@ const PRODUCTS: Partial<Record<number, Product>> = {
   4: {
     id: 4,
     name: 'Smart Watch Pro',
+    brand: 'TechWear',
     price: 249.99,
     description:
       'Stay connected and track your fitness goals with this smart watch. Featuring a 1.69-inch AMOLED display, GPS tracking, and a heart rate monitor.',
@@ -163,9 +169,39 @@ export default function ProductDetail() {
   const product = PRODUCTS[Number(id)];
   const addItem = useCartStore((state) => state.addItem);
 
+  const header = (
+    <View style={styles.header}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Close product details"
+        style={styles.closeButton}
+        onPress={() => {
+          if (router.canGoBack()) router.back();
+          else router.replace('/');
+        }}
+      >
+        <Ionicons name="close" size={24} color="#FFFFFF" />
+      </Pressable>
+      <Text style={styles.headerTitle}>Product details</Text>
+      {product ? (
+        <WishlistButton
+          product={{
+            id: product.id,
+            name: product.name,
+            brand: product.brand ?? '',
+            price: product.price,
+            image: product.images[0],
+          }}
+          style={styles.headerWishlist}
+        />
+      ) : <View style={styles.closeButton} />}
+    </View>
+  );
+
   if (!product) {
     return (
       <SafeAreaView style={styles.container}>
+        {header}
         <Text style={styles.errorText}>Product not found</Text>
       </SafeAreaView>
     );
@@ -188,6 +224,7 @@ export default function ProductDetail() {
 
   return (
     <SafeAreaView style={styles.container}>
+      {header}
       <ScrollView>
         <ProductImageGallery
           key={product.id}
@@ -251,6 +288,33 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#000000',
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#1A1A1A',
+  },
+  closeButton: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  headerWishlist: {
+    position: 'relative',
+    top: 0,
+    right: 0,
+    width: 44,
+    height: 44,
   },
   errorText: {
     fontSize: 18,
