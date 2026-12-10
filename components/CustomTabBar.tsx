@@ -1,4 +1,5 @@
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Platform, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
@@ -17,78 +18,89 @@ const CustomTabBar: React.FC<CustomTabBarProps> = ({
   navigateToTab,
   totalItems,
 }) => {
+  const insets = useSafeAreaInsets();
+  // Web safe areas are already applied to #root in global.css.
+  const nativeInsets = Platform.OS === 'web' ? { bottom: 0, left: 0, right: 0 } : insets;
   return (
-    <View style={styles.container}>
-      {state.routes.map((route, index) => {
-        const { options } = descriptors[route.key];
-        const label =
-          options.tabBarLabel !== undefined
-            ? options.tabBarLabel
-            : options.title !== undefined
-            ? options.title
-            : route.name;
+    <View style={[
+      styles.space,
+      { paddingBottom: nativeInsets.bottom + 10, paddingLeft: nativeInsets.left, paddingRight: nativeInsets.right },
+    ]}>
+      <View style={styles.container}>
+        {state.routes.map((route, index) => {
+          const { options } = descriptors[route.key];
+          const label =
+            options.tabBarLabel !== undefined
+              ? options.tabBarLabel
+              : options.title !== undefined
+              ? options.title
+              : route.name;
 
-        const isFocused = state.index === index;
+          const isFocused = state.index === index;
 
-        const onPress = () => {
-          const event = emitter.emit({
-            type: 'tabPress',
-            target: route.key,
-            canPreventDefault: true,
-          });
+          const onPress = () => {
+            const event = emitter.emit({
+              type: 'tabPress',
+              target: route.key,
+              canPreventDefault: true,
+            });
 
-          if (!isFocused && !event.defaultPrevented) {
-            navigateToTab(route.key);
-          }
-        };
+            if (!isFocused && !event.defaultPrevented) {
+              navigateToTab(route.key);
+            }
+          };
 
-        const onLongPress = () => {
-          emitter.emit({
-            type: 'tabLongPress',
-            target: route.key,
-          });
-        };
+          const onLongPress = () => {
+            emitter.emit({
+              type: 'tabLongPress',
+              target: route.key,
+            });
+          };
 
-        return (
-          <TouchableOpacity
-            key={route.key}
-            onPress={onPress}
-            onLongPress={onLongPress}
-            style={[
-              styles.tabItem,
-              { backgroundColor: isFocused ? 'black' : 'transparent' },
-            ]}
-          >
-            {route.name === 'cart' && totalItems > 0 && (
-              <View
-                style={{
-                  position: 'absolute',
-                  right: -0,
-                  top: -5,
-                  backgroundColor: '#FF3B30',
-                  borderRadius: 10,
-                  width: 20,
-                  height: 20,
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                }}
-              >
-                <Text
+          return (
+            <TouchableOpacity
+              key={route.key}
+              accessibilityRole="tab"
+              accessibilityLabel={typeof label === 'string' ? label : route.name}
+              accessibilityState={{ selected: isFocused }}
+              onPress={onPress}
+              onLongPress={onLongPress}
+              style={[
+                styles.tabItem,
+                { backgroundColor: isFocused ? 'black' : 'transparent', flex: isFocused ? 1.7 : 1 },
+              ]}
+            >
+              {route.name === 'cart' && totalItems > 0 && (
+                <View
                   style={{
-                    color: '#FFFFFF',
-                    fontSize: 12,
-                    fontWeight: 'bold',
+                    position: 'absolute',
+                    right: -0,
+                    top: -5,
+                    backgroundColor: '#FF3B30',
+                    borderRadius: 10,
+                    width: 20,
+                    height: 20,
+                    justifyContent: 'center',
+                    alignItems: 'center',
                   }}
                 >
-                  {totalItems}
-                </Text>
-              </View>
-            )}
-            {getIconByRouteName(route.name, isFocused ? 'white' : 'black')}
-            {isFocused && <Text style={styles.text}>{label as string}</Text>}
-          </TouchableOpacity>
-        );
-      })}
+                  <Text
+                    style={{
+                      color: '#FFFFFF',
+                      fontSize: 12,
+                      fontWeight: 'bold',
+                    }}
+                  >
+                    {totalItems}
+                  </Text>
+                </View>
+              )}
+              {getIconByRouteName(route.name, isFocused ? 'white' : 'black')}
+              {isFocused && <Text numberOfLines={1} style={styles.text}>{label as string}</Text>}
+            </TouchableOpacity>
+          );
+        })}
+      </View>
     </View>
   );
 
@@ -109,8 +121,11 @@ const CustomTabBar: React.FC<CustomTabBarProps> = ({
 };
 
 const styles = StyleSheet.create({
+  space: {
+    backgroundColor: '#000000',
+    paddingTop: 10,
+  },
   container: {
-    position: 'absolute',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -118,21 +133,23 @@ const styles = StyleSheet.create({
     width: '90%',
     alignSelf: 'center',
     borderRadius: 50,
-    bottom: 10,
-    paddingHorizontal: 20,
+    paddingHorizontal: 8,
     paddingVertical: 10,
   },
   tabItem: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    height: 50,
-    paddingHorizontal: 20,
+    minHeight: 50,
+    minWidth: 0,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
     borderRadius: 25,
   },
   text: {
     color: 'white',
     marginLeft: 5,
+    flexShrink: 1,
   },
 });
 

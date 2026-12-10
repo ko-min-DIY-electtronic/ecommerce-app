@@ -131,12 +131,11 @@ export default function Home() {
   );
 
   return (
-    <SafeAreaView style={styles.container as ViewStyle}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.container as ViewStyle}>
       <FlatList
         data={HOME_ROWS}
         keyExtractor={(item) => `${item.type}:${item.key}`}
         style={styles.feed as ViewStyle}
-        contentContainerStyle={styles.feedContent}
         initialNumToRender={4}
         maxToRenderPerBatch={4}
         windowSize={7}
@@ -213,9 +212,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
     marginTop: 8,
   } as TextStyle,
-  feedContent: {
-    paddingBottom: 110,
-  },
   feedRowContainer: {
     paddingHorizontal: 20,
     marginBottom: 10,

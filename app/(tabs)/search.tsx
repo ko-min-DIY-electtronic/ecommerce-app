@@ -65,7 +65,7 @@ export default function Search() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <View style={styles.searchContainer}>
         <Ionicons
           name="search"
@@ -90,6 +90,7 @@ export default function Search() {
         renderItem={renderProduct}
         ListEmptyComponent={isSearchPending ? undefined : EmptySearchResults}
         style={styles.productList}
+        contentContainerStyle={styles.productListContent}
       />
     </SafeAreaView>
   );
@@ -118,6 +119,9 @@ const styles = StyleSheet.create({
   },
 
   productList: {
+    flex: 1,
+  },
+  productListContent: {
     padding: 16,
   },
   emptyText: {

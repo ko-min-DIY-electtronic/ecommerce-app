@@ -20,7 +20,7 @@ export default function Cart() {
 
   if (items.length === 0) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
         <View style={styles.emptyCart}>
           <Ionicons name="cart-outline" size={64} color="#666666" />
           <Text style={styles.emptyCartText}>Your cart is empty</Text>
@@ -30,7 +30,7 @@ export default function Cart() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Shopping Cart</Text>
       </View>
@@ -184,7 +184,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: '#1A1A1A',
     backgroundColor: '#000000',
-    marginBottom: 80,
   },
   totalContainer: {
     flexDirection: 'row',

@@ -56,7 +56,7 @@ export default function Profile() {
 
   if (!active) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
         <View style={styles.header}>
           <Text style={styles.name}>Guest</Text>
           <Text style={styles.email}>Demo profile logged out</Text>
@@ -69,12 +69,11 @@ export default function Profile() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
       <FlatList
         data={ORDERS}
         keyExtractor={(order) => order.id.toString()}
         style={styles.list}
-        contentContainerStyle={styles.listContent}
         initialNumToRender={4}
         maxToRenderPerBatch={4}
         windowSize={7}
@@ -162,9 +161,6 @@ const styles = StyleSheet.create({
   },
   list: {
     flex: 1,
-  },
-  listContent: {
-    paddingBottom: 110,
   },
   orderHeading: {
     marginTop: 20,

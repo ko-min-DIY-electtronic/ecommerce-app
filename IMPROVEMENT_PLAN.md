@@ -111,9 +111,10 @@
     - Store restart စမ်းသပ်မှုတွင် quantity/total၊ remove/clear၊ items-only payload၊ read/write failure/retry နှင့် corrupt/future-version data မပျက်ကြောင်း အောင်မြင်သည်။ Browser reload တွင် cart quantity 2 / `599.98 MMK`၊ Favorites restore/removal နှင့် demo checkout clear ကို စစ်ထားသည်။ TypeScript၊ Android/iOS/Web export နှင့် `git diff --check` အောင်မြင်သည်။ Native device app restart/runtime ကို ထပ်စမ်းရန် ကျန်သည်။
 
 ### 3.3 Layout & Visual Design Polish
-12. **Floating Tab Bar နှင့် Bottom Content ထပ်နေခြင်း**
-    - `app/components/CustomTabBar.tsx` သည် `position: 'absolute', bottom: 10` ဖြစ်ပြီး Safe Area bottom inset ကို ထည့်မတွက်ထားပါ။
-    - `index.tsx`, `search.tsx`, `profile.tsx` တို့တွင် scroll content အောက်ခြေ padding (`paddingBottom: 100`) မပါသဖြင့် အောက်ဆုံး item များကို tab bar က ဖုံးနေနိုင်သည်။
+12. **Floating Tab Bar နှင့် Bottom Content ထပ်နေခြင်း — Phase 3.3.12 ပြင်ပြီး (2026-12-10)**
+    - Floating pill ကို normal layout flow အတွင်း wrapper ဖြင့် နေရာယူစေပြီး content နှင့် tab bar ကို ခွဲထားသည်။ Native bottom/side safe-area insets ကို wrapper တွင် ထည့်တွက်ပြီး Web safe areas ကို ရှိပြီးသား root CSS က ကိုင်တွယ်သည်။ Tabs screen များ၏ SafeAreaView မှ bottom edge ကို ဖယ်ထားသည်။
+    - Home/Profile ရှိ `110px` padding နှင့် Cart ရှိ `80px` margin ကို ဖယ်ထားသည်။ Search list padding ကို content container သို့ ရွှေ့ထားသည်။ Tab items တွင် selected state/accessible labels၊ minimum 50px height နှင့် small-screen flex widths သတ်မှတ်ထားသည်။
+    - TypeScript၊ Android/iOS/Web export နှင့် `git diff --check` အောင်မြင်သည်။ Browser `390×844` တွင် Home Add၊ Search နောက်ဆုံး product၊ Profile Log Out နှင့် Cart Checkout အားလုံး bar အပေါ်ရှိသည်။ `320×568` နှင့် `844×390` တွင် Cart/Search content မထပ်ဘဲ tab targets အားလုံး viewport ထဲဆံ့ပြီး Checkout flow အလုပ်လုပ်သည်။ Native inset `0/34px` နှင့် side `44px` ကို component စမ်းသပ်မှုဖြင့် စစ်ထားသည်။ Native device rotation/home indicator ကို ထပ်စမ်းရန် ကျန်သည်။
 13. **Theme / Design System မညီညာခြင်း**
     - `Home` နှင့် `Collection` တွင် Dark background (`#000`) ပေါ်၌ White card (`#FFF`) နှင့် raw `color: 'red'` brand text သုံးထားသော်လည်း `Search` နှင့် `Profile` တွင် Dark card (`#1A1A1A`) များ သုံးထားသည်။
     - `CustomTabBar.tsx` တွင် Icon library 4 မျိုး (`MaterialIcons`, `FontAwesome`, `Feather`, `FontAwesome5`) ရောသုံးထားသည်။ တစ်မျိုးတည်း (ဥပမာ `Ionicons` သို့မဟုတ် `Feather`) ညှိသင့်သည်။
@@ -171,4 +172,4 @@
 |---|---|---|
 | **Phase 1** | **Critical Bugs & TS** | မူလ TypeScript errors ကို SDK upgrade တွင် ရှင်းပြီး လက်ရှိ check အောင်မြင်သည်။ Gallery width ကို Phase 2.2၊ Collection navigation ကို Phase 3.1.1၊ missing `rating`/`reviews` ကို Phase 3.1.3 တွင် ပြင်ပြီး။ |
 | **Phase 2** | **Performance** | **2.1 Image optimization/cache၊ 2.2 FlatList migration၊ 2.3 Tab bar logging၊ 2.4 Reanimated/Worklets compatibility၊ 2.5 Zustand selectors နှင့် 2.6 Search debounce/memoization ပြီးစီး**။ |
-| **Phase 3** | **UX & Data** | Shared local catalog၊ MMK formatting နှင့် Cart/Wishlist AsyncStorage persistence ပြီးစီး။ Demo checkout နှင့် Modal Close/Wishlist controls ထည့်ပြီး။ ဆက်လုပ်ရန်မှာ Tab bar safe-area/bottom padding ဖြစ်သည်။ |
+| **Phase 3** | **UX & Data** | Shared local catalog၊ MMK formatting၊ Cart/Wishlist AsyncStorage persistence နှင့် Tab bar safe-area/content clearance ပြီးစီး။ Demo checkout နှင့် Modal Close/Wishlist controls ထည့်ပြီး။ Theme/design system polish ဆက်လုပ်ရန် ကျန်သည်။ |
