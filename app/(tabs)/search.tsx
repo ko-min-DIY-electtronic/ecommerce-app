@@ -1,3 +1,4 @@
+import { PRODUCTS, type Product } from '../../data/products';
 import { formatCurrency } from '../../utils/currency';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -13,53 +14,6 @@ import { Link } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { RemoteImage } from '../../components/RemoteImage';
-
-const PRODUCTS = [
-  {
-    id: 1,
-    name: 'Premium Wireless Headphones',
-    price: 299.99,
-    image:
-      'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&q=80',
-  },
-  {
-    id: 2,
-    name: 'Modern Minimalist Watch',
-    price: 199.99,
-    image:
-      'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&q=80',
-  },
-  {
-    id: 3,
-    name: 'Designer Sunglasses',
-    price: 159.99,
-    image:
-      'https://images.unsplash.com/photo-1572635196237-14b3f281503f?w=800&q=80',
-  },
-  {
-    id: 4,
-    name: 'Smart Watch Pro',
-    price: 249.99,
-    image:
-      'https://images.unsplash.com/photo-1546868871-7041f2a55e12?w=800&q=80',
-  },
-  {
-    id: 5,
-    name: 'Wireless Bluetooth Speaker',
-    price: 99.99,
-    image:
-      'https://images.unsplash.com/photo-1589001181560-a8df1800e501?q=80&w=1374&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D',
-  },
-  {
-    id: 6,
-    name: 'Wireless Earbuds',
-    price: 79.99,
-    image:
-      'https://images.unsplash.com/photo-1606763106198-4ffc663c2419?q=80&w=1374&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D',
-  },
-];
-
-type Product = (typeof PRODUCTS)[number];
 
 const SEARCH_DELAY_MS = 250;
 const productKey = (product: Product) => product.id.toString();

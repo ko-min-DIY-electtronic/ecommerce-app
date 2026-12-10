@@ -1,3 +1,4 @@
+import { CATEGORIES, FEATURED_PRODUCTS } from '../../data/products';
 import { formatCurrency } from '../../utils/currency';
 import {
   FlatList,
@@ -17,57 +18,6 @@ import { RemoteImage } from '../../components/RemoteImage';
 import { WishlistButton } from '../../components/WishlistButton';
 import { useCartStore } from '../../store/cartStore';
 import { createGridRows, type GridRow } from '../../utils/gridRows';
-
-const CATEGORIES = [
-  {
-    id: 1,
-    name: 'Electronics',
-    slug: 'electronics',
-    image:
-      'https://images.unsplash.com/photo-1541625602330-2277a4c46182?w=800&q=80',
-  },
-  {
-    id: 2,
-    name: 'Fashion',
-    slug: 'fashion',
-    image:
-      'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&q=80',
-  },
-  {
-    id: 3,
-    name: 'Beauty',
-    slug: 'beauty',
-    image:
-      'https://images.unsplash.com/photo-1469504512102-900f29606341?w=800&q=80',
-  },
-];
-
-const FEATURED_PRODUCTS = [
-  {
-    id: 1,
-    name: 'Premium Wireless Headphones',
-    brand: 'SoundTech',
-    price: 299.99,
-    image:
-      'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&q=80',
-  },
-  {
-    id: 2,
-    name: 'Modern Minimalist Watch',
-    brand: 'TimeStyle',
-    price: 199.99,
-    image:
-      'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&q=80',
-  },
-  {
-    id: 3,
-    name: 'Designer Sunglasses',
-    brand: 'VisionStyle',
-    price: 159.99,
-    image:
-      'https://images.unsplash.com/photo-1572635196237-14b3f281503f?w=800&q=80',
-  },
-];
 
 type Category = (typeof CATEGORIES)[number];
 type FeaturedProduct = (typeof FEATURED_PRODUCTS)[number];

@@ -100,8 +100,10 @@
 9. **ငွေကြေးယူနစ် (Currency) မတူညီခြင်း — Phase 3.2.9 ပြင်ပြီး (2026-12-10)**
    - `utils/currency.ts` ၏ shared formatter ဖြင့် Home၊ Search၊ Collection၊ Product Detail၊ Favorites၊ Cart၊ Profile/sample orders နှင့် demo checkout/confirmation အားလုံးကို `1,234.50 MMK` ပုံစံညှိထားသည်။ လက်ရှိ demo numeric amounts ကို ဆက်သုံးပြီး exchange-rate conversion မလုပ်ထားပါ။
    - Zero၊ thousands grouping၊ decimal places၊ quantity total နှင့် floating-point display ကို စစ်ထားသည်။ TypeScript၊ Android/iOS/Web export နှင့် `git diff --check` အောင်မြင်သည်။ Browser တွင် screen/flow 10 နေရာ၏ MMK display၊ cart quantity 2 ၏ `599.98 MMK` နှင့် confirmation total ကို စစ်ပြီး runtime error မတွေ့ပါ။
-10. **Product Data များ Screen အလိုက် ကွဲလွဲနေခြင်း**
-    - `search.tsx` / `product/[id].tsx` တွင် ID `6` သည် `Wireless Earbuds` ဖြစ်ပြီး `collection/[category].tsx` တွင် ID `6` သည် `Leather Wallet` ဖြစ်နေသည်။ ထို့အပြင် `collection/[category].tsx` ရှိ ID `11` (`Luxury Perfume`) သည် `product/[id].tsx` တွင် မရှိသဖြင့် `Product not found` ဖြစ်မည်။ Shared data source (`data/products.ts` သို့မဟုတ် API) တစ်ခုတည်းသို့ စုစည်းသင့်သည်။
+10. **Product Data များ Screen အလိုက် ကွဲလွဲနေခြင်း — Phase 3.2.10 ပြင်ပြီး (2026-12-10)**
+    - `data/products.ts` တွင် product 8 ခုနှင့် category metadata ကို စုထားသည်။ Home featured list၊ Search၊ Collection နှင့် Product Detail က catalog တစ်ခုတည်းကို သုံးသည်။ Primary image ကို gallery ပထမပုံမှ ဆင်းသက်ပေးပြီး cart/wishlist ထဲသို့ လိုအပ်သည့် snapshot fields သာ ကူးထည့်သည်။ မူလ wallet/perfume သီးသန့်ဖိုင်ကို ဖယ်ရှားထားသည်။
+    - ID `6` သည် Earbuds၊ `7` သည် Wallet၊ `11` သည် Perfume ဖြစ်သည်။ Search တွင် product 8 ခုလုံး ရှာနိုင်ပြီး Electronics တွင် Speaker/Earbuds ပါသည်။ Home featured IDs `1,2,3` ကို ဆက်သုံးထားသည်။ Category/unknown ID lookup များတွင် empty list သို့မဟုတ် Product not found ပြသည်။
+    - Unique IDs၊ category membership၊ lookup reference၊ primary/gallery image consistency၊ cart/wishlist snapshot နှင့် quantity merge checks အောင်မြင်သည်။ TypeScript၊ Android/iOS/Web export နှင့် `git diff --check` အောင်မြင်သည်။ Browser တွင် Search → Detail product 8 ခုလုံး၊ MMK prices၊ Collection Wallet/Electronics နှင့် Perfume Cart/Favorites flow ကို စစ်ပြီး runtime error မတွေ့ပါ။
 11. **Cart နှင့် Wishlist Data များ App ပိတ်လျှင် ပျောက်သွားခြင်း**
     - `store/cartStore.ts` နှင့် `store/wishlistStore.ts` တို့တွင် Persistence (`AsyncStorage` / `MMKV`) မပါသေးပါ။
 
@@ -166,4 +168,4 @@
 |---|---|---|
 | **Phase 1** | **Critical Bugs & TS** | မူလ TypeScript errors ကို SDK upgrade တွင် ရှင်းပြီး လက်ရှိ check အောင်မြင်သည်။ Gallery width ကို Phase 2.2၊ Collection navigation ကို Phase 3.1.1၊ missing `rating`/`reviews` ကို Phase 3.1.3 တွင် ပြင်ပြီး။ |
 | **Phase 2** | **Performance** | **2.1 Image optimization/cache၊ 2.2 FlatList migration၊ 2.3 Tab bar logging၊ 2.4 Reanimated/Worklets compatibility၊ 2.5 Zustand selectors နှင့် 2.6 Search debounce/memoization ပြီးစီး**။ |
-| **Phase 3** | **UX & Data** | Shared `products` data/API layer ထားခြင်း, Currency (`MMK`) တစ်မျိုးတည်းညှိခြင်း, Cart/Wishlist persistence (`AsyncStorage`), Checkout flow နှင့် Modal back button ထည့်ခြင်း, Tab bar safe-area & bottom padding ညှိခြင်း |
+| **Phase 3** | **UX & Data** | Shared local catalog နှင့် MMK formatting ပြီးစီး။ Demo checkout နှင့် Modal Close/Wishlist controls ထည့်ပြီး။ ဆက်လုပ်ရန်မှာ Cart/Wishlist persistence (`AsyncStorage`) နှင့် Tab bar safe-area/bottom padding ဖြစ်သည်။ |

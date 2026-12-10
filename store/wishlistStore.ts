@@ -16,7 +16,8 @@ interface WishlistStore {
 
 export const useWishlistStore = create<WishlistStore>((set) => ({
   items: [],
-  addItem: (item) => {
+  addItem: ({ id, name, brand, price, image }) => {
+    const item = { id, name, brand, price, image };
     set((state) => {
       if (state.items.some((i) => i.id === item.id)) {
         return { items: state.items.filter((i) => i.id !== item.id) };

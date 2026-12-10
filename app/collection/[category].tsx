@@ -16,65 +16,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { RemoteImage } from '../../components/RemoteImage';
 import { WishlistButton } from '../../components/WishlistButton';
-import { LEATHER_WALLET, LUXURY_PERFUME } from '../../data/collectionProducts';
+import { CATEGORIES, getProductsByCategory } from '../../data/products';
 import { useCartStore } from '../../store/cartStore';
-
-const PRODUCTS_BY_CATEGORY = {
-  electronics: [
-    {
-      id: 1,
-      name: 'Premium Wireless Headphones',
-      brand: 'SoundTech',
-      price: 299.99,
-      image:
-        'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&q=80',
-    },
-    {
-      id: 4,
-      name: 'Smart Watch Pro',
-      brand: 'TechWear',
-      price: 249.99,
-      image:
-        'https://images.unsplash.com/photo-1546868871-7041f2a55e12?w=800&q=80',
-    },
-  ],
-  fashion: [
-    {
-      id: 2,
-      name: 'Modern Minimalist Watch',
-      brand: 'TimeStyle',
-      price: 199.99,
-      image:
-        'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&q=80',
-    },
-    LEATHER_WALLET,
-  ],
-
-  beauty: [
-    {
-      id: 3,
-      name: 'Designer Sunglasses',
-      brand: 'VisionStyle',
-      price: 159.99,
-      image:
-        'https://images.unsplash.com/photo-1572635196237-14b3f281503f?w=800&q=80',
-    },
-    LUXURY_PERFUME,
-  ],
-};
-
-const CATEGORY_TITLES = {
-  electronics: 'Electronics',
-  fashion: 'Fashion',
-  beauty: 'Beauty',
-};
 
 export default function Collection() {
   const { category } = useLocalSearchParams<{
-    category: keyof typeof PRODUCTS_BY_CATEGORY;
+    category: string;
   }>();
-  const products = PRODUCTS_BY_CATEGORY[category] || [];
-  const title = CATEGORY_TITLES[category] || 'Collection';
+  const products = getProductsByCategory(category);
+  const title = CATEGORIES.find((item) => item.slug === category)?.name ?? 'Collection';
   const addItem = useCartStore((state) => state.addItem);
 
   return (

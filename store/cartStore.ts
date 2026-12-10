@@ -21,7 +21,8 @@ interface CartStore {
 export const useCartStore = create<CartStore>((set, get) => ({
   items: [],
   clearCart: () => set({ items: [] }),
-  addItem: (item) => {
+  addItem: ({ id, name, price, image }) => {
+    const item = { id, name, price, image };
     set((state) => {
       const existingItem = state.items.find((i) => i.id === item.id);
       if (existingItem) {
