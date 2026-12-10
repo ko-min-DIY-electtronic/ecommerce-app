@@ -82,8 +82,10 @@
    - Safe area အတွင်း fixed header တွင် 44px Close နှင့် Wishlist buttons ထည့်ထားသည်။ Close နှိပ်လျှင် previous screen ကို ပြန်သွားပြီး navigation history မရှိလျှင် Home ကို replace လုပ်သည်။ Product not found အခြေအနေတွင်လည်း Close ပါသည်။
    - Product Detail က Home/Collection နှင့် အတူသုံးသည့် `WishlistButton` ကို သုံးထားသည်။ ရှိပြီးသား brand data ကို ထည့်ပေးပြီး brand မသိသော Speaker/Earbuds တို့အတွက် empty brand သုံးသည်။ Wishlist save/remove နှင့် Favorites screen တို့ ချက်ချင်းညီနေသည်။
    - TypeScript၊ Android/iOS/Web export၊ browser Home → Detail → save → Close နှင့် Favorites → Detail → remove → Close စမ်းသပ်မှု အောင်မြင်သည်။ History ရှိ/မရှိ နှင့် unknown product Close fallback ကို component handler စမ်းသပ်မှုဖြင့် စစ်ထားသည်။ Native device runtime ကို မစမ်းသပ်ရသေးပါ။
-6. **Cart Screen တွင် Checkout Button ပိတ်ထားခြင်း**
-   - `app/(tabs)/cart.tsx` (lines 75–77): `Proceed to Checkout` button ကို comment ပိတ်ထားသဖြင့် ဝယ်ယူမှု အဆုံးသတ်၍ မရပါ။
+6. **Cart Screen တွင် Checkout Button ပိတ်ထားခြင်း — Phase 3.1.6 Demo checkout ပြီးစီး (2026-12-10)**
+   - Cart ၏ `Proceed to Checkout` ကို ဖွင့်ပြီး `/checkout` နှင့် ချိတ်ထားသည်။ အသုံးပြုသူရွေးထားသည့် local demo flow အတိုင်း name၊ phone၊ delivery address validation၊ live cart summary နှင့် demo confirmation ထည့်ထားသည်။ Demo ဖြစ်ကြောင်း checkout နှင့် confirmation တွင် ရှင်းပြထားသည်။
+   - Cancel လုပ်လျှင် cart ကို ထိန်းထားပြီး confirm လုပ်ပြီးမှ item/quantity/total snapshot ကို ပြကာ cart ကို ရှင်းသည်။ Double submission ကို guard လုပ်ထားသည်။ Empty cart အတွက် shopping ပြန်သွားနိုင်ပြီး order submit မပြပါ။ Demo receipt သည် လက်ရှိ checkout screen မှာသာ ရှိပြီး payment/backend/order history persistence မချိတ်ထားပါ။
+   - TypeScript နှင့် Android/iOS/Web export အောင်မြင်သည်။ Browser တွင် quantity 2 နှင့် total `$599.98`၊ required-field/phone validation၊ cancel၊ demo confirmation၊ cart clear နှင့် direct empty checkout ကို စစ်ပြီး runtime error မတွေ့ပါ။ Native device keyboard/runtime ကို မစမ်းသပ်ရသေးပါ။
    - `quantity` လျှော့ရာတွင်လည်း `1` အောက် လျှော့၍မရဘဲ (line 44) `0` ဖြစ်လျှင် remove confirm လုပ်ပေးသည့် UX မရှိပါ။
 7. **Profile Screen ရှိ Menu Button များ အလုပ်မလုပ်ခြင်း**
    - `app/(tabs)/profile.tsx` (lines 55, 72, 77, 88, 107): `Edit Profile`, `Shipping Address`, `Payment Methods`, Recent Orders, `Log Out` တို့တွင် `onPress` မပါသေးပါ။

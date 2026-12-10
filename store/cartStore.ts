@@ -12,6 +12,7 @@ interface CartStore {
   items: CartItem[];
   addItem: (item: Omit<CartItem, 'quantity'>) => void;
   removeItem: (id: number) => void;
+  clearCart: () => void;
   updateQuantity: (id: number, quantity: number) => void;
   getTotalItems: () => number;
   getTotalPrice: () => number;
@@ -19,6 +20,7 @@ interface CartStore {
 
 export const useCartStore = create<CartStore>((set, get) => ({
   items: [],
+  clearCart: () => set({ items: [] }),
   addItem: (item) => {
     set((state) => {
       const existingItem = state.items.find((i) => i.id === item.id);

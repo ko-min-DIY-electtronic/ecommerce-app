@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { RemoteImage } from '../../components/RemoteImage';
 import { useCartStore } from '../../store/cartStore';
+import { router } from 'expo-router';
 
 export default function Cart() {
   const items = useCartStore((state) => state.items);
@@ -86,9 +87,13 @@ export default function Cart() {
           <Text style={styles.totalLabel}>Total:</Text>
           <Text style={styles.totalAmount}>${getTotalPrice().toFixed(2)}</Text>
         </View>
-        {/* <Pressable style={styles.checkoutButton}>
+        <Pressable
+          accessibilityRole="button"
+          style={styles.checkoutButton}
+          onPress={() => router.push('/checkout')}
+        >
           <Text style={styles.checkoutButtonText}>Proceed to Checkout</Text>
-        </Pressable> */}
+        </Pressable>
       </View>
     </SafeAreaView>
   );
