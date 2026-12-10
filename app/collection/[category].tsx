@@ -84,7 +84,7 @@ const CATEGORY_TITLES = {
 };
 
 export default function Collection() {
-  const { addItem: toggleWishlist, isInWishlist } = useWishlistStore();
+  const { items: wishlistItems, addItem: toggleWishlist, isInWishlist } = useWishlistStore();
   const handleProductPress = (productId: number) => {
     router.push(`/cart`);
   };
@@ -108,9 +108,20 @@ export default function Collection() {
         <View style={styles.placeholder} />
       </View>
 
-      <View style={styles.productsGrid as ViewStyle}>
-        {products.map((product) => (
-          <View key={product.id} style={styles.productCard as ViewStyle}>
+      <FlatList
+        data={products}
+        numColumns={2}
+        keyExtractor={(item) => item.id.toString()}
+        extraData={wishlistItems}
+        style={styles.list}
+        contentContainerStyle={styles.productList}
+        columnWrapperStyle={styles.productRow}
+        initialNumToRender={4}
+        maxToRenderPerBatch={4}
+        windowSize={7}
+        ListEmptyComponent={<Text style={styles.emptyText}>No products found</Text>}
+        renderItem={({ item: product }) => (
+          <View style={styles.productCard as ViewStyle}>
             <Pressable
               style={styles.productCardContent as ViewStyle}
               onPress={() => handleProductPress(product.id)}
@@ -167,52 +178,8 @@ export default function Collection() {
               <Text style={styles.addButtonText as TextStyle}>Add</Text>
             </Pressable>
           </View>
-        ))}
-      </View>
-
-      {/* <FlatList
-        data={products}
-        numColumns={2}
-        contentContainerStyle={styles.productGrid}
-        keyExtractor={(item) => item.id.toString()}
-        renderItem={({ item }) => (
-          <Pressable onPress={() => handleProductPress(item.id)}>
-            <View style={styles.productCard}>
-              <Link href={`/product/${item.id}`} asChild>
-                <Pressable style={styles.productImageContainer}>
-                  <RemoteImage
-                    uri={item.image}
-                    alt={item.name}
-                    style={styles.productImage}
-                  />
-                  <View style={styles.wishlistButton}>
-                    <Ionicons name="heart-outline" size={20} color="#000000" />
-                  </View>
-                </Pressable>
-              </Link>
-              <View style={styles.productInfo}>
-                <Text style={styles.brandName}>{item.brand}</Text>
-                <Text style={styles.productName} numberOfLines={2}>
-                  {item.name}
-                </Text>
-                <Text style={styles.productPrice}>
-                  {item.price.toLocaleString()} MMK
-                </Text>
-                <Pressable
-                  style={styles.addButton}
-                  onPress={() => addItem(item)}
-                >
-                  <Image
-                    source={ShoppingCart}
-                    style={{ width: 20, height: 20 }}
-                  />
-                  <Text style={styles.addButtonText}>Add</Text>
-                </Pressable>
-              </View>
-            </View>
-          </Pressable>
         )}
-      /> */}
+      />
     </SafeAreaView>
   );
 }
@@ -242,11 +209,22 @@ const styles = StyleSheet.create({
   placeholder: {
     width: 40,
   },
-  productsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  list: {
+    flex: 1,
+  },
+  productList: {
+    paddingTop: 10,
+    paddingBottom: 16,
+  },
+  productRow: {
     gap: 10,
-  } as ViewStyle,
+    marginBottom: 10,
+  },
+  emptyText: {
+    color: '#999999',
+    textAlign: 'center',
+    paddingVertical: 32,
+  },
   productCard: {
     width: '48%',
     height: 380,

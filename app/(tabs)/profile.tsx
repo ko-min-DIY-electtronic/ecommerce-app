@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Pressable, FlatList } from 'react-native';
 import { RemoteImage } from '../../components/RemoteImage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -37,58 +37,68 @@ export default function Profile() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView>
-        {/* Profile Header */}
-        <View style={styles.header}>
-          <View style={styles.profileImageContainer}>
-            <RemoteImage
-              uri="https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=800&q=80"
-              size="thumbnail"
-              alt="Profile photo"
-              style={styles.profileImage}
-            />
-          </View>
-          <Text style={styles.name}>Sarah Johnson</Text>
-          <Text style={styles.email}>sarah.johnson@example.com</Text>
-        </View>
-
-        {/* Account Settings */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Account Settings</Text>
-          <Pressable style={styles.menuItem}>
-            <Ionicons name="person-outline" size={24} color="#FFFFFF" />
-            <Text style={styles.menuItemText}>Edit Profile</Text>
-            <Ionicons name="chevron-forward" size={24} color="#666666" />
-          </Pressable>
-          <Pressable 
-            style={styles.menuItem}
-            onPress={() => router.push('/favorites')}>
-            <Ionicons name="heart-outline" size={24} color="#FFFFFF" />
-            <Text style={styles.menuItemText}>Favorites</Text>
-            {wishlistItems.length > 0 && (
-              <View style={styles.badge}>
-                <Text style={styles.badgeText}>{wishlistItems.length}</Text>
+      <FlatList
+        data={ORDERS}
+        keyExtractor={(order) => order.id.toString()}
+        extraData={wishlistItems}
+        style={styles.list}
+        contentContainerStyle={styles.listContent}
+        initialNumToRender={4}
+        maxToRenderPerBatch={4}
+        windowSize={7}
+        ListHeaderComponent={
+          <>
+            {/* Profile Header */}
+            <View style={styles.header}>
+              <View style={styles.profileImageContainer}>
+                <RemoteImage
+                  uri="https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=800&q=80"
+                  size="thumbnail"
+                  alt="Profile photo"
+                  style={styles.profileImage}
+                />
               </View>
-            )}
-            <Ionicons name="chevron-forward" size={24} color="#666666" />
-          </Pressable>
-          <Pressable style={styles.menuItem}>
-            <Ionicons name="location-outline" size={24} color="#FFFFFF" />
-            <Text style={styles.menuItemText}>Shipping Address</Text>
-            <Ionicons name="chevron-forward" size={24} color="#666666" />
-          </Pressable>
-          <Pressable style={styles.menuItem}>
-            <Ionicons name="card-outline" size={24} color="#FFFFFF" />
-            <Text style={styles.menuItemText}>Payment Methods</Text>
-            <Ionicons name="chevron-forward" size={24} color="#666666" />
-          </Pressable>
-        </View>
+              <Text style={styles.name}>Sarah Johnson</Text>
+              <Text style={styles.email}>sarah.johnson@example.com</Text>
+            </View>
 
-        {/* Order History */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Recent Orders</Text>
-          {ORDERS.map((order) => (
-            <Pressable key={order.id} style={styles.orderItem}>
+            {/* Account Settings */}
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Account Settings</Text>
+              <Pressable style={styles.menuItem}>
+                <Ionicons name="person-outline" size={24} color="#FFFFFF" />
+                <Text style={styles.menuItemText}>Edit Profile</Text>
+                <Ionicons name="chevron-forward" size={24} color="#666666" />
+              </Pressable>
+              <Pressable
+                style={styles.menuItem}
+                onPress={() => router.push('/favorites')}>
+                <Ionicons name="heart-outline" size={24} color="#FFFFFF" />
+                <Text style={styles.menuItemText}>Favorites</Text>
+                {wishlistItems.length > 0 && (
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>{wishlistItems.length}</Text>
+                  </View>
+                )}
+                <Ionicons name="chevron-forward" size={24} color="#666666" />
+              </Pressable>
+              <Pressable style={styles.menuItem}>
+                <Ionicons name="location-outline" size={24} color="#FFFFFF" />
+                <Text style={styles.menuItemText}>Shipping Address</Text>
+                <Ionicons name="chevron-forward" size={24} color="#666666" />
+              </Pressable>
+              <Pressable style={styles.menuItem}>
+                <Ionicons name="card-outline" size={24} color="#FFFFFF" />
+                <Text style={styles.menuItemText}>Payment Methods</Text>
+                <Ionicons name="chevron-forward" size={24} color="#666666" />
+              </Pressable>
+            </View>
+            <Text style={[styles.sectionTitle, styles.orderHeading]}>Recent Orders</Text>
+          </>
+        }
+        renderItem={({ item: order }) => (
+          <View style={styles.orderRow}>
+            <Pressable style={styles.orderItem}>
               <View style={styles.orderHeader}>
                 <Text style={styles.orderDate}>Order • {order.date}</Text>
                 <Text style={[
@@ -103,15 +113,15 @@ export default function Profile() {
               ))}
               <Text style={styles.orderTotal}>Total: ${order.total}</Text>
             </Pressable>
-          ))}
-        </View>
-
-        {/* Logout Button */}
-        <Pressable style={styles.logoutButton}>
-          <Ionicons name="log-out-outline" size={24} color="#FF3B30" />
-          <Text style={styles.logoutText}>Log Out</Text>
-        </Pressable>
-      </ScrollView>
+          </View>
+        )}
+        ListFooterComponent={
+          <Pressable style={styles.logoutButton}>
+            <Ionicons name="log-out-outline" size={24} color="#FF3B30" />
+            <Text style={styles.logoutText}>Log Out</Text>
+          </Pressable>
+        }
+      />
     </SafeAreaView>
   );
 }
@@ -120,6 +130,19 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#000000',
+  },
+  list: {
+    flex: 1,
+  },
+  listContent: {
+    paddingBottom: 110,
+  },
+  orderHeading: {
+    marginTop: 20,
+    marginHorizontal: 20,
+  },
+  orderRow: {
+    paddingHorizontal: 20,
   },
   header: {
     alignItems: 'center',

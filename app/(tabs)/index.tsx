@@ -1,5 +1,5 @@
 import {
-  ScrollView,
+  FlatList,
   View,
   Text,
   Image,
@@ -10,12 +10,13 @@ import {
   ImageStyle,
 } from 'react-native';
 import ShoppingCart from '../../assets/images/bag.png';
-import { Link, router } from 'expo-router';
+import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { RemoteImage } from '../../components/RemoteImage';
 import { useCartStore } from '../../store/cartStore';
 import { useWishlistStore } from '../../store/wishlistStore';
+import { createGridRows, type GridRow } from '../../utils/gridRows';
 
 const CATEGORIES = [
   {
@@ -68,9 +69,29 @@ const FEATURED_PRODUCTS = [
   },
 ];
 
+type Category = (typeof CATEGORIES)[number];
+type FeaturedProduct = (typeof FEATURED_PRODUCTS)[number];
+type HomeRow = (
+  | ({ type: 'category' } & GridRow<Category>)
+  | ({ type: 'product' } & GridRow<FeaturedProduct>)
+) & { sectionTitle?: string };
+
+const HOME_ROWS: HomeRow[] = [
+  ...createGridRows(CATEGORIES, true).map((row, index) => ({
+    ...row,
+    type: 'category' as const,
+    sectionTitle: index === 0 ? 'Collections' : undefined,
+  })),
+  ...createGridRows(FEATURED_PRODUCTS).map((row, index) => ({
+    ...row,
+    type: 'product' as const,
+    sectionTitle: index === 0 ? 'Featured Products' : undefined,
+  })),
+];
+
 export default function Home() {
   const addItem = useCartStore((state) => state.addItem);
-  const { addItem: toggleWishlist, isInWishlist } = useWishlistStore();
+  const { items: wishlistItems, addItem: toggleWishlist, isInWishlist } = useWishlistStore();
 
   const handleShopNow = (slug: string) => {
     router.push(`/collection/${slug}`);
@@ -80,135 +101,149 @@ export default function Home() {
     router.push(`/product/${productId}`);
   };
 
+  const renderCategory = (category: Category, fullWidth: boolean) => (
+    <Pressable
+      style={[
+        styles.categoryCard as ViewStyle,
+        fullWidth && (styles.categoryCardLarge as ViewStyle),
+        !fullWidth && (styles.categoryCardSmall as ViewStyle),
+      ]}
+    >
+      <RemoteImage
+        uri={category.image}
+        size={fullWidth ? 'banner' : 'card'}
+        alt={category.name}
+        style={styles.categoryImage as ImageStyle}
+      />
+      <View style={styles.categoryOverlay as ViewStyle}>
+        <Text style={styles.categoryName as TextStyle}>
+          {category.name}
+        </Text>
+        <Pressable
+          style={styles.shopNowButton as ViewStyle}
+          onPress={() => handleShopNow(category.slug)}
+        >
+          <Text style={styles.shopNowText as TextStyle}>
+            Shop Now
+          </Text>
+        </Pressable>
+      </View>
+    </Pressable>
+  );
+
+  const renderProduct = (product: FeaturedProduct) => (
+    <View style={styles.productCard as ViewStyle}>
+      <Pressable
+        style={styles.productCardContent as ViewStyle}
+        onPress={() => handleProductPress(product.id)}
+      >
+        <View style={styles.productImageContainer as ViewStyle}>
+          <RemoteImage
+            uri={product.image}
+            alt={product.name}
+            style={styles.productImage as ImageStyle}
+          />
+          <Pressable
+            style={[
+              styles.wishlistButton as ViewStyle,
+              isInWishlist(product.id) &&
+                (styles.wishlistButtonActive as ViewStyle),
+            ]}
+            onPress={(e) => {
+              e.stopPropagation();
+              toggleWishlist(product);
+            }}
+          >
+            <Ionicons
+              name={
+                isInWishlist(product.id) ? 'heart' : 'heart-outline'
+              }
+              size={20}
+              color={isInWishlist(product.id) ? '#FF3B30' : '#000000'}
+            />
+          </Pressable>
+        </View>
+        <View style={styles.productInfo as ViewStyle}>
+          <Text style={styles.brandName as TextStyle}>
+            {product.brand}
+          </Text>
+          <Text
+            style={styles.productName as TextStyle}
+            numberOfLines={2}
+          >
+            {product.name}
+          </Text>
+          <Text style={styles.productPrice as TextStyle}>
+            {product.price.toLocaleString()} MMK
+          </Text>
+        </View>
+      </Pressable>
+      <Pressable
+        style={({ pressed }) => [
+          styles.addButton as ViewStyle,
+          { opacity: pressed ? 0.7 : 1 }, // Change opacity when pressed for feedback
+        ]}
+        onPress={(e) => {
+          e.stopPropagation();
+          addItem(product);
+        }}
+        android_ripple={{ color: '#ddd' }} // Set ripple color for Android
+      >
+        <Image
+          source={ShoppingCart}
+          style={{ width: 20, height: 20 }}
+        />
+        <Text style={styles.addButtonText as TextStyle}>Add</Text>
+      </Pressable>
+    </View>
+  );
+
   return (
     <SafeAreaView style={styles.container as ViewStyle}>
-      <ScrollView style={styles.scrollView as ViewStyle}>
-        {/* Hero Banner */}
-        <View style={styles.heroBanner as ViewStyle}>
-          <RemoteImage
-            uri="https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=800&q=80"
-            size="banner"
-            alt="Summer collection promotion"
-            style={styles.heroImage as ImageStyle}
-          />
-          <View style={styles.heroContent as ViewStyle}>
-            <Text style={styles.heroTitle as TextStyle}>Summer Collection</Text>
-            <Text style={styles.heroSubtitle as TextStyle}>Up to 50% off</Text>
+      <FlatList
+        data={HOME_ROWS}
+        keyExtractor={(item) => `${item.type}:${item.key}`}
+        extraData={wishlistItems}
+        style={styles.feed as ViewStyle}
+        contentContainerStyle={styles.feedContent}
+        initialNumToRender={4}
+        maxToRenderPerBatch={4}
+        windowSize={7}
+        ListHeaderComponent={
+          <View style={styles.heroBanner as ViewStyle}>
+            <RemoteImage
+              uri="https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=800&q=80"
+              size="banner"
+              alt="Summer collection promotion"
+              style={styles.heroImage as ImageStyle}
+            />
+            <View style={styles.heroContent as ViewStyle}>
+              <Text style={styles.heroTitle as TextStyle}>Summer Collection</Text>
+              <Text style={styles.heroSubtitle as TextStyle}>Up to 50% off</Text>
+            </View>
           </View>
-        </View>
-
-        {/* Categories */}
-        <View style={styles.section as ViewStyle}>
-          <Text style={styles.sectionTitle as TextStyle}>Collections</Text>
-          <View style={styles.categoriesGrid as ViewStyle}>
-            {CATEGORIES.map((category, index) => (
-              <Pressable
-                key={category.id}
-                style={[
-                  styles.categoryCard as ViewStyle,
-                  index === 0 && (styles.categoryCardLarge as ViewStyle),
-                  index > 0 && (styles.categoryCardSmall as ViewStyle),
-                ]}
-              >
-                <RemoteImage
-                  uri={category.image}
-                  size={index === 0 ? 'banner' : 'card'}
-                  alt={category.name}
-                  style={styles.categoryImage as ImageStyle}
-                />
-                <View style={styles.categoryOverlay as ViewStyle}>
-                  <Text style={styles.categoryName as TextStyle}>
-                    {category.name}
-                  </Text>
-                  <Pressable
-                    style={styles.shopNowButton as ViewStyle}
-                    onPress={() => handleShopNow(category.slug)}
-                  >
-                    <Text style={styles.shopNowText as TextStyle}>
-                      Shop Now
-                    </Text>
-                  </Pressable>
-                </View>
-              </Pressable>
-            ))}
+        }
+        renderItem={({ item }) => (
+          <View style={styles.feedRowContainer}>
+            {item.sectionTitle && (
+              <Text style={styles.sectionTitle as TextStyle}>{item.sectionTitle}</Text>
+            )}
+            <View style={styles.feedRow}>
+              {item.type === 'category' ? (
+                <>
+                  {renderCategory(item.first, item.fullWidth)}
+                  {item.second && renderCategory(item.second, false)}
+                </>
+              ) : (
+                <>
+                  {renderProduct(item.first)}
+                  {item.second && renderProduct(item.second)}
+                </>
+              )}
+            </View>
           </View>
-        </View>
-
-        {/* Featured Products */}
-        <View style={styles.section as ViewStyle}>
-          <Text style={styles.sectionTitle as TextStyle}>
-            Featured Products
-          </Text>
-          <View style={styles.productsGrid as ViewStyle}>
-            {FEATURED_PRODUCTS.map((product) => (
-              <View key={product.id} style={styles.productCard as ViewStyle}>
-                <Pressable
-                  style={styles.productCardContent as ViewStyle}
-                  onPress={() => handleProductPress(product.id)}
-                >
-                  <View style={styles.productImageContainer as ViewStyle}>
-                    <RemoteImage
-                      uri={product.image}
-                      alt={product.name}
-                      style={styles.productImage as ImageStyle}
-                    />
-                    <Pressable
-                      style={[
-                        styles.wishlistButton as ViewStyle,
-                        isInWishlist(product.id) &&
-                          (styles.wishlistButtonActive as ViewStyle),
-                      ]}
-                      onPress={(e) => {
-                        e.stopPropagation();
-                        toggleWishlist(product);
-                      }}
-                    >
-                      <Ionicons
-                        name={
-                          isInWishlist(product.id) ? 'heart' : 'heart-outline'
-                        }
-                        size={20}
-                        color={isInWishlist(product.id) ? '#FF3B30' : '#000000'}
-                      />
-                    </Pressable>
-                  </View>
-                  <View style={styles.productInfo as ViewStyle}>
-                    <Text style={styles.brandName as TextStyle}>
-                      {product.brand}
-                    </Text>
-                    <Text
-                      style={styles.productName as TextStyle}
-                      numberOfLines={2}
-                    >
-                      {product.name}
-                    </Text>
-                    <Text style={styles.productPrice as TextStyle}>
-                      {product.price.toLocaleString()} MMK
-                    </Text>
-                  </View>
-                </Pressable>
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.addButton as ViewStyle,
-                    { opacity: pressed ? 0.7 : 1 }, // Change opacity when pressed for feedback
-                  ]}
-                  onPress={(e) => {
-                    e.stopPropagation();
-                    addItem(product);
-                  }}
-                  android_ripple={{ color: '#ddd' }} // Set ripple color for Android
-                >
-                  <Image
-                    source={ShoppingCart}
-                    style={{ width: 20, height: 20 }}
-                  />
-                  <Text style={styles.addButtonText as TextStyle}>Add</Text>
-                </Pressable>
-              </View>
-            ))}
-          </View>
-        </View>
-      </ScrollView>
+        )}
+      />
     </SafeAreaView>
   );
 }
@@ -218,7 +253,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#000000',
   } as ViewStyle,
-  scrollView: {
+  feed: {
     flex: 1,
   } as ViewStyle,
   heroBanner: {
@@ -247,20 +282,24 @@ const styles = StyleSheet.create({
     fontSize: 18,
     marginTop: 8,
   } as TextStyle,
-  section: {
-    padding: 20,
-  } as ViewStyle,
+  feedContent: {
+    paddingBottom: 110,
+  },
+  feedRowContainer: {
+    paddingHorizontal: 20,
+    marginBottom: 10,
+  },
+  feedRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
   sectionTitle: {
+    marginTop: 20,
     fontSize: 24,
     fontWeight: 'bold',
     marginBottom: 16,
     color: '#FFFFFF',
   } as TextStyle,
-  categoriesGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  } as ViewStyle,
   categoryCard: {
     position: 'relative',
     borderRadius: 16,
@@ -305,11 +344,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
   } as TextStyle,
-  productsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  } as ViewStyle,
   productCard: {
     width: '48%',
     backgroundColor: '#FFFFFF',

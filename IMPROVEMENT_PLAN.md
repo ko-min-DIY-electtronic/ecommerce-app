@@ -29,12 +29,15 @@
    - **စစ်ဆေးပြီး:** TypeScript၊ URL sizing/idempotence၊ attribution ထိန်းထားမှု၊ အခြား URL များ မပြောင်းကြောင်း checks နှင့် `git diff --check` အောင်မြင်သည်။ `npx expo export --platform all --clear --max-workers 2 --output-dir /tmp/komin-phase21-export` ဖြင့် Android/iOS Hermes bundles နှင့် Web static routes 13 ခု export လုပ်နိုင်သည်။ Browser တွင် screen 7 ခု၏ ပုံများ load ဖြစ်ပြီး decoded widths သည် `320/640/960/1280px` presets နှင့် ကိုက်ညီကြောင်း စစ်ထားသည်။ Search → Product → Add to Cart၊ wishlist → Favorites နှင့် Collection navigation တို့လည်း အလုပ်လုပ်ပြီး runtime error မတွေ့ပါ။
    - **ထပ်စမ်းရန်:** Native device/simulator တွင် disk-cache hit နှင့် app restart ပြီးနောက် cache ပြန်သုံးနိုင်မှုကို စမ်းရန် ကျန်သည်။ Web တွင် browser HTTP cache ကို အသုံးပြုသည်။
 
-2. **List Virtualization (`FlatList` / `FlashList`) အစား `ScrollView` + `.map()` သုံးထားခြင်း**
-   - `app/(tabs)/index.tsx`: `CATEGORIES` နှင့် `FEATURED_PRODUCTS` ကို `<ScrollView>` ထဲတွင် `.map()` ဖြင့် render လုပ်ထားသည်။
-   - `app/(tabs)/cart.tsx` (line 33): Cart items များကို `FlatList` အစား `<ScrollView>` + `items.map()` ဖြင့် render လုပ်ထားသည်။
-   - `app/collection/[category].tsx` (lines 107–166): `<FlatList>` ကို comment ပိတ်ထားပြီး `<View>` ထဲတွင် `.map()` ဖြင့် render လုပ်ထားသည်။
-   - `app/product/[id].tsx` (line 164): Image gallery ကို horizontal `<ScrollView>` ဖြင့် ပုံအားလုံး တစ်ပြိုင်နက် render လုပ်ထားသည်။
-   - Product အရေအတွက် များလာပါက screen mount ချိန်နှင့် scroll ဆွဲချိန်တွင် frame drop ဖြစ်စေသည်။
+2. **List Virtualization — Phase 2.2 ပြီးစီး (2026-12-10)**
+   - **Home:** `app/(tabs)/index.tsx` တွင် vertical `FlatList` တစ်ခုတည်းဖြင့် hero header၊ categories နှင့် featured products ကို ပြထားသည်။ `utils/gridRows.ts` က ပထမ category ကို full-width၊ ကျန် cards များကို နှစ်ခုစီ row ဖွဲ့ပေးပြီး odd item နောက်ဆုံးတစ်ခုလည်း မပျောက်ပါ။ List အတွင်း same-direction list ထပ်မထည့်ထားပါ။
+   - **Cart / Collection / Profile:** Cart items၊ Collection two-column grid နှင့် Profile order history ကို `FlatList` ပြောင်းထားသည်။ Cart total footer ကို အောက်တွင် ထိန်းထားပြီး Profile settings/header နှင့် Log Out footer ကို list နှင့် ချိတ်ထားသည်။ Collection တွင် empty state ထည့်ထားသည်။ Home နှင့် Profile နောက်ဆုံး row များ tab bar အောက်မဖုံးရန် bottom padding ထည့်ထားသည်။
+   - **Keys / updates:** [React Native FlatList](https://reactnative.dev/docs/flatlist) အတိုင်း item/row ID keys နှင့် wishlist ပြောင်းလဲမှုအတွက် `extraData` ထည့်ထားသည်။ [Rendering configuration](https://reactnative.dev/docs/optimizing-flatlist-configuration) အရ list တစ်မျိုးစီ၏ initial render၊ batch နှင့် window size ကို ကန့်သတ်ထားသည်။ Variable-height rows များတွင် fixed `getItemLayout` မထည့်ထားပါ။
+   - **Product gallery:** `components/ProductImageGallery.tsx` တွင် horizontal paged `FlatList` သုံးပြီး container ၏ measured width ဖြင့် page width/offset ကို တွက်ထားသည်။ Resize ဖြစ်လျှင် လက်ရှိ photo index ကို ထိန်းပေးသည်။ Gallery initial render သည် 1 page၊ batch 2 နှင့် window 3 ဖြစ်သည်။ Fixed product details အတွက် vertical `ScrollView` နှင့် bounded stars/specifications/order-line maps များကို ဆက်သုံးထားသည်။
+   - **Code / export စစ်ပြီး:** `npx --no-install tsc --noEmit` နှင့် `git diff --check` အောင်မြင်သည်။ Grid helper ကို items 0–101 ခု၊ odd/even၊ first-full-width၊ order နှင့် key stability အတွက် စစ်ထားသည်။ `EXPO_OFFLINE=1 npx expo export --platform all --clear --max-workers 2 --output-dir /tmp/komin-phase22-export` ဖြင့် Android/iOS Hermes bundles နှင့် Web static routes 13 ခု export လုပ်နိုင်သည်။
+   - **UI စစ်ပြီး:** Mobile width `390px` တွင် Home နောက်ဆုံး odd card၊ Cart add/quantity/remove/empty state၊ wishlist → Favorites မှ ပြန်ဖယ်ပြီး Home heart ပြန်ပြောင်းမှု၊ Collection Add နှင့် Profile order/footer ကို စစ်ထားသည်။ Gallery photo 2 သို့ swipe ပြီး `390px → 640px → 390px` ပြောင်းရာတွင် photo index နှင့် page offset ကိုက်ညီနေသည်။
+   - **Long-list စမ်းသပ်မှု:** Repository အပြင် `/tmp` fixture copy တွင် Home products 203 ခု၊ Cart items 200 ခု၊ Collection products 202 ခု၊ Profile orders 202 ခုနှင့် gallery photos 100 ခုဖြင့် Web export စမ်းထားသည်။ List လေးခုလုံး နောက်ဆုံး fixture item 200 အထိ scroll လုပ်နိုင်သည်။ ထပ်ဖြည့် fixture texts 200 ခုအနက် တစ်ပြိုင်နက် DOM တွင် တွေ့ရသည့် အများဆုံးအရေအတွက်သည် Home 17၊ Cart 31၊ Collection 32၊ Profile 37 ဖြစ်ပြီး gallery တွင် photo 100 သို့ ရောက်ချိန် image/placeholder DOM nodes 5 ခုသာ ရှိသည်။ Runtime error နှင့် virtualization warning မတွေ့ပါ။ Fixture data ကို app source တွင် မထည့်ထားပါ။
+   - **ထပ်စမ်းရန်:** အထက်ပါ mount counts သည် browser စမ်းသပ်မှုဖြစ်ပြီး native FPS/memory benchmark မဟုတ်ပါ။ Device/simulator တွင် fast scrolling၊ image loading နှင့် frame timing ကို ထပ်စစ်ရန် ကျန်သည်။
 
 3. **`CustomTabBar` Render တိုင်း `console.log` ထုတ်နေခြင်း**
    - `app/components/CustomTabBar.tsx` (line 30) တွင် `state.routes.map(...)` ထဲ၌ `console.log(route)` ပါနေသည်။
@@ -56,12 +59,12 @@
 ### 3.1 အရေးကြီး Functional & UX Bug များ
 1. **Collection Screen မှ Product နှိပ်လျှင် Cart သို့ ရောက်သွားခြင်း**
    - `app/collection/[category].tsx` (lines 84–86, 156): `handleProductPress` သည် `/product/${productId}` သို့ သွားရမည့်အစား `router.push('/cart')` ဖြစ်နေသည်။ Product card နှိပ်လျှင်ရော `Add` button နှိပ်လျှင်ပါ Cart screen သို့ တန်းရောက်သွားသည်။
-2. **Collection Screen တွင် Scroll ဆွဲမရခြင်း**
-   - `app/collection/[category].tsx` (line 107): `products.map(...)` ကို `<View>` ထဲတွင်သာ ထည့်ထားသဖြင့် product များလာလျှင် အောက်သို့ scroll ဆွဲ၍ မရပါ။
+2. **Collection Screen တွင် Scroll ဆွဲမရခြင်း — Phase 2.2 တွင် ပြင်ပြီး**
+   - `app/collection/[category].tsx` ရှိ product grid ကို two-column `FlatList` ပြောင်းထားပြီး products 202 ခုပါ fixture ဖြင့် နောက်ဆုံး item အထိ scroll လုပ်နိုင်ကြောင်း စစ်ထားသည်။
 3. **Product Detail Modal တွင် Crash / `undefined` ပြသည့် Bug**
    - `app/product/[id].tsx` (lines 78–135, 189, 196): Product ID `4`, `5`, `6` တို့တွင် `rating` နှင့် `reviews` fields များ မပါဝင်ပါ။ ထို့ကြောင့် `Math.floor(product.rating)` သည် `NaN` ဖြစ်ပြီး `(undefined reviews)` ပုံစံ ဖြစ်နေသည်။
-4. **Product Detail Image Gallery Size ကို `400` Fix ထားခြင်း**
-   - `app/product/[id].tsx` (lines 239–242): `productImage` ကို `width: 400, height: 400` fixed ပေးထားသဖြင့် screen width 400px မဟုတ်သော ဖုန်းများတွင် `pagingEnabled` slide ကွက်တိမကျ ဖြစ်နေသည်။ (`useWindowDimensions().width` သုံးသင့်သည်။)
+4. **Product Detail Image Gallery Width ကို `400` Fix ထားခြင်း — Phase 2.2 တွင် ပြင်ပြီး**
+   - `components/ProductImageGallery.tsx` က container width ကို measure လုပ်၍ page width/offset ကို တွက်ပေးသည်။ Gallery height `400` ကို ဆက်ထိန်းထားပြီး resize ဖြစ်သည့်အခါ လက်ရှိ photo ကို ဆက်ပြပေးသည်။
 5. **Product Detail Modal တွင် Close/Back Button နှင့် Wishlist Button မပါခြင်း**
    - `app/product/[id].tsx`: `presentation: 'modal'` ဖြစ်သော်လည်း header back/close button မပါသဖြင့် Web နှင့် Android အချို့နေရာများတွင် ပြန်ထွက်ရခက်သည်။ Heart/Wishlist button လည်း ထည့်သင့်သည်။
 6. **Cart Screen တွင် Checkout Button ပိတ်ထားခြင်း**
@@ -139,6 +142,6 @@
 
 | အဆင့် | ဦးစားပေး | လုပ်ဆောင်ရန် |
 |---|---|---|
-| **Phase 1** | **Critical Bugs & TS** | `collection/[category].tsx` navigation bug (`/cart` -> `/product/[id]`), `product/[id].tsx` missing `rating`/`reviews` & image width `400` fix, `tsc --noEmit` error 36 ခု ရှင်းလင်းခြင်း |
-| **Phase 2** | **Performance** | **2.1 Image optimization/cache ပြီးစီး**။ ဆက်လုပ်ရန်: `ScrollView + .map()` များကို `FlatList` ပြောင်းခြင်း၊ Zustand selectors နှင့် search optimization။ Tab bar logging နှင့် Reanimated/Worklets ကို ယခင်အဆင့်များတွင် ဖြေရှင်းထားသည်။ |
+| **Phase 1** | **Critical Bugs & TS** | `collection/[category].tsx` navigation bug (`/cart` -> `/product/[id]`), `product/[id].tsx` missing `rating`/`reviews`, `tsc --noEmit` error 36 ခု ရှင်းလင်းခြင်း။ Gallery width ကို Phase 2.2 တွင် ပြင်ပြီး။ |
+| **Phase 2** | **Performance** | **2.1 Image optimization/cache နှင့် 2.2 FlatList migration ပြီးစီး**။ ဆက်လုပ်ရန်: Zustand selectors နှင့် search optimization။ Tab bar logging နှင့် Reanimated/Worklets ကို ယခင်အဆင့်များတွင် ဖြေရှင်းထားသည်။ |
 | **Phase 3** | **UX & Data** | Shared `products` data/API layer ထားခြင်း, Currency (`MMK`) တစ်မျိုးတည်းညှိခြင်း, Cart/Wishlist persistence (`AsyncStorage`), Checkout flow နှင့် Modal back button ထည့်ခြင်း, Tab bar safe-area & bottom padding ညှိခြင်း |

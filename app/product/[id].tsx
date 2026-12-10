@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { RemoteImage } from '../../components/RemoteImage';
+import { ProductImageGallery } from '../../components/ProductImageGallery';
 import { useCartStore } from '../../store/cartStore';
 
 interface Product {
@@ -171,23 +171,11 @@ export default function ProductDetail() {
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView>
-        {/* Image Gallery */}
-        <ScrollView
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          style={styles.imageGallery}
-        >
-          {product.images.map((image, index) => (
-            <RemoteImage
-              key={index}
-              uri={image}
-              size="detail"
-              alt={`${product.name} — photo ${index + 1}`}
-              style={styles.productImage}
-            />
-          ))}
-        </ScrollView>
+        <ProductImageGallery
+          key={product.id}
+          images={product.images}
+          productName={product.name}
+        />
 
         {/* Product Info */}
         <View style={styles.productInfo}>
@@ -248,13 +236,6 @@ const styles = StyleSheet.create({
     color: '#FF0000',
     textAlign: 'center',
     marginTop: 20,
-  },
-  imageGallery: {
-    height: 400,
-  },
-  productImage: {
-    width: 400,
-    height: 400,
   },
   productInfo: {
     padding: 20,

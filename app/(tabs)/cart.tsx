@@ -3,7 +3,7 @@ import {
   Text,
   StyleSheet,
   Pressable,
-  ScrollView,
+  FlatList,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -30,9 +30,15 @@ export default function Cart() {
         <Text style={styles.headerTitle}>Shopping Cart</Text>
       </View>
 
-      <ScrollView style={styles.cartList}>
-        {items.map((item) => (
-          <View key={item.id} style={styles.cartItem}>
+      <FlatList
+        data={items}
+        keyExtractor={(item) => item.id.toString()}
+        style={styles.cartList}
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={7}
+        renderItem={({ item }) => (
+          <View style={styles.cartItem}>
             <RemoteImage
               uri={item.image}
               size="thumbnail"
@@ -69,8 +75,8 @@ export default function Cart() {
               <Ionicons name="trash-outline" size={24} color="#FF3B30" />
             </Pressable>
           </View>
-        ))}
-      </ScrollView>
+        )}
+      />
 
       <View style={styles.footer}>
         <View style={styles.totalContainer}>
