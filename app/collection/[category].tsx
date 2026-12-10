@@ -7,6 +7,9 @@ import {
   FlatList,
   Image,
   Pressable,
+  ViewStyle,
+  TextStyle,
+  ImageStyle,
 } from 'react-native';
 import { Link } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';

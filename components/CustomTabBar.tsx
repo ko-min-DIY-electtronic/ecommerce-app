@@ -1,33 +1,25 @@
-import { View, Platform, StyleSheet, TouchableOpacity } from 'react-native';
-import { useLinkBuilder, useTheme } from '@react-navigation/native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
 import Feather from '@expo/vector-icons/Feather';
-// Temporarily disabled Reanimated due to Worklets version mismatch
-// import Animated, { LinearTransition } from 'react-native-reanimated';
-// const AnimatedTouchableOpacity = Animated.createAnimatedComponent(TouchableOpacity);
 
-import {
-  Text,
-  PlatformPressable,
-  Background,
-} from '@react-navigation/elements';
-import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import type { BottomTabBarProps } from 'expo-router/js-tabs';
 
-const CustomTabBar: React.FC<BottomTabBarProps> = ({
+type CustomTabBarProps = BottomTabBarProps & {
+  totalItems: number;
+};
+
+const CustomTabBar: React.FC<CustomTabBarProps> = ({
   state,
   descriptors,
-  navigation,
+  emitter,
+  navigateToTab,
   totalItems,
 }) => {
-  const { colors } = useTheme();
-  const { buildHref } = useLinkBuilder();
-
   return (
     <View style={styles.container}>
       {state.routes.map((route, index) => {
-        console.log(route);
         const { options } = descriptors[route.key];
         const label =
           options.tabBarLabel !== undefined
@@ -39,19 +31,19 @@ const CustomTabBar: React.FC<BottomTabBarProps> = ({
         const isFocused = state.index === index;
 
         const onPress = () => {
-          const event = navigation.emit({
+          const event = emitter.emit({
             type: 'tabPress',
             target: route.key,
             canPreventDefault: true,
           });
 
           if (!isFocused && !event.defaultPrevented) {
-            navigation.navigate(route.name, route.params);
+            navigateToTab(route.key);
           }
         };
 
         const onLongPress = () => {
-          navigation.emit({
+          emitter.emit({
             type: 'tabLongPress',
             target: route.key,
           });

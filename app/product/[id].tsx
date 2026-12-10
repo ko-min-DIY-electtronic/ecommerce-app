@@ -11,7 +11,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useCartStore } from '../../store/cartStore';
 
-const PRODUCTS = {
+interface Product {
+  id: number;
+  name: string;
+  price: number;
+  description: string;
+  specs: string[];
+  images: string[];
+  rating?: number;
+  reviews?: number;
+}
+
+const PRODUCTS: Record<number, Product> = {
   1: {
     id: 1,
     name: 'Premium Wireless Headphones',
@@ -180,21 +191,25 @@ export default function ProductDetail() {
         {/* Product Info */}
         <View style={styles.productInfo}>
           <Text style={styles.productName}>{product.name}</Text>
-          <View style={styles.ratingContainer}>
-            <View style={styles.stars}>
-              {[1, 2, 3, 4, 5].map((star) => (
-                <Ionicons
-                  key={star}
-                  name={
-                    star <= Math.floor(product.rating) ? 'star' : 'star-outline'
-                  }
-                  size={20}
-                  color="#FFD700"
-                />
-              ))}
+          {product.rating !== undefined && (
+            <View style={styles.ratingContainer}>
+              <View style={styles.stars}>
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <Ionicons
+                    key={star}
+                    name={
+                      star <= Math.floor(product.rating ?? 0)
+                        ? 'star'
+                        : 'star-outline'
+                    }
+                    size={20}
+                    color="#FFD700"
+                  />
+                ))}
+              </View>
+              <Text style={styles.reviews}>({product.reviews ?? 0} reviews)</Text>
             </View>
-            <Text style={styles.reviews}>({product.reviews} reviews)</Text>
-          </View>
+          )}
           <Text style={styles.price}>${product.price}</Text>
           <Text style={styles.description}>{product.description}</Text>
 

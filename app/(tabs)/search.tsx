@@ -128,8 +128,6 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 20,
     color: '#FFFFFF',
-    // paddingVertical: 8,
-    outlineStyle: 'none',
   },
 
   productList: {

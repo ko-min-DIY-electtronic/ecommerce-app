@@ -1,0 +1,140 @@
+# E-Commerce App (`uedc-app`) — စစ်ဆေးတွေ့ရှိချက်နှင့် ပြင်ဆင်ရန် အစီအစဉ်
+
+> **စစ်ဆေးသည့်ရက်စွဲ:** 2026-12-10
+> **လက်ရှိ App Stack (Phase 4.4 ပြီးနောက်):** Expo SDK `58.1.2` · Expo Router `58.0.35` · React `19.3.0` · React Native `0.88.2` (New Architecture) · Zustand `4.5.7`
+> **မှတ်ချက်:** တွေ့ရှိချက်များနှင့် line number များသည် မူလစစ်ဆေးချိန် snapshot အပေါ် အခြေခံထားသည်။ ပြီးစီးသော ပြင်ဆင်မှုများကို သက်ဆိုင်ရာအချက်အောက်တွင် မှတ်တမ်းတင်ထားသည်။
+
+---
+
+## 1. App ဖွဲ့စည်းပုံ အကျဉ်းချုပ်
+
+- **Navigation (`app/_layout.tsx`, `app/(tabs)/_layout.tsx`):**
+  - Tab 4 ခု: `Home` (`index.tsx`), `Search` (`search.tsx`), `Cart` (`cart.tsx`), `Profile` (`profile.tsx`) — Custom floating tab bar (`app/components/CustomTabBar.tsx`) ဖြင့် ချိတ်ဆက်ထားသည်။
+  - Stack / Modal routes: `product/[id].tsx` (modal), `collection/[category].tsx`, `favorites.tsx`, `+not-found.tsx`
+- **State Management (`store/`):**
+  - `store/cartStore.ts` (Cart items, add/remove/quantity, total)
+  - `store/wishlistStore.ts` (Wishlist items toggle/remove)
+  - လက်ရှိတွင် Backend API မရှိသေးဘဲ screen တိုင်း၌ Hardcoded Mock Data များဖြင့်သာ အလုပ်လုပ်နေသည်။
+
+---
+
+## 2. Performance နှေးနေရသည့် အဓိက အကြောင်းရင်းများ
+
+1. **Remote Image များကို Optimization နှင့် Cache မလုပ်ထားခြင်း**
+   - Screen အားလုံး (`index.tsx`, `search.tsx`, `cart.tsx`, `collection/[category].tsx`, `product/[id].tsx`, `favorites.tsx`, `profile.tsx`) တွင် React Native ၏ standard `<Image>` ကိုသာ သုံးထားသည်။
+   - `search.tsx` (lines 49, 56) နှင့် `product/[id].tsx` (lines 94, 111–113, 130–132) တို့တွင် Unsplash မှ Resolution အလွန်ကြီးသော ပုံများ (`w=1374`, `w=1470`, `w=1524`) ကို `100x100` card များအတွက် တိုက်ရိုက် load လုပ်နေသဖြင့် Memory စားပြီး Decode လုပ်ချိန် နှေးစေသည်။
+   - `expo-image` မသုံးထားသဖြင့် Disk/Memory caching၊ placeholder (blurhash) နှင့် smooth transition များ မရပါ။
+
+2. **List Virtualization (`FlatList` / `FlashList`) အစား `ScrollView` + `.map()` သုံးထားခြင်း**
+   - `app/(tabs)/index.tsx`: `CATEGORIES` နှင့် `FEATURED_PRODUCTS` ကို `<ScrollView>` ထဲတွင် `.map()` ဖြင့် render လုပ်ထားသည်။
+   - `app/(tabs)/cart.tsx` (line 33): Cart items များကို `FlatList` အစား `<ScrollView>` + `items.map()` ဖြင့် render လုပ်ထားသည်။
+   - `app/collection/[category].tsx` (lines 107–166): `<FlatList>` ကို comment ပိတ်ထားပြီး `<View>` ထဲတွင် `.map()` ဖြင့် render လုပ်ထားသည်။
+   - `app/product/[id].tsx` (line 164): Image gallery ကို horizontal `<ScrollView>` ဖြင့် ပုံအားလုံး တစ်ပြိုင်နက် render လုပ်ထားသည်။
+   - Product အရေအတွက် များလာပါက screen mount ချိန်နှင့် scroll ဆွဲချိန်တွင် frame drop ဖြစ်စေသည်။
+
+3. **`CustomTabBar` Render တိုင်း `console.log` ထုတ်နေခြင်း**
+   - `app/components/CustomTabBar.tsx` (line 30) တွင် `state.routes.map(...)` ထဲ၌ `console.log(route)` ပါနေသည်။
+   - Cart item ပြောင်းတိုင်း `TabLayout` re-render ဖြစ်ပြီး route object ကြီး 4 ခုကို JS thread ပေါ်တွင် ထပ်ခါတလဲလဲ log ထုတ်နေသဖြင့် UI responsiveness ကို နှေးစေသည်။
+
+4. **Reanimated & Worklets Version Mismatch နှင့် မလိုအပ်သော Babel Plugin Overhead**
+   - `app/components/CustomTabBar.tsx` (line 7) တွင် `// Temporarily disabled Reanimated due to Worklets version mismatch` ဟု ပိတ်ထားသော်လည်း `babel.config.js` (line 13) တွင် `'react-native-reanimated/plugin'` ကို ဖွင့်ထားဆဲဖြစ်ပြီး `react-native-reanimated` (`4.1.6`) နှင့် `react-native-worklets` (`0.7.1`) တို့ ပါဝင်နေဆဲဖြစ်သည်။
+
+5. **Zustand Store Selector များကြောင့် Unnecessary Re-render ဖြစ်ခြင်း**
+   - `app/(tabs)/index.tsx` (line 72), `app/collection/[category].tsx` (line 83), `app/(tabs)/cart.tsx` (line 14), `app/favorites.tsx` (line 16) တို့တွင် store တစ်ခုလုံးကို destructure (`useWishlistStore()`, `useCartStore()`) လုပ်ထားသဖြင့် state တစ်ခုပြောင်းတိုင်း screen တစ်ခုလုံး re-render ဖြစ်သည်။
+
+6. **Search Input တွင် Debounce နှင့် `useMemo` မပါခြင်း**
+   - `app/(tabs)/search.tsx` (lines 65–71): စာရိုက်တိုင်း (`onChangeText`) sync filter လုပ်ပြီး state ၂ ခု (`searchQuery`, `filteredProducts`) ကို update လုပ်နေသည်။ Catalog ကြီးလာလျှင် သို့မဟုတ် API search ပြောင်းလျှင် စာရိုက်ရာတွင် ထစ်စေသည်။
+
+---
+
+## 3. UI / UX ပြင်ဆင်သင့်သည့် နေရာများ
+
+### 3.1 အရေးကြီး Functional & UX Bug များ
+1. **Collection Screen မှ Product နှိပ်လျှင် Cart သို့ ရောက်သွားခြင်း**
+   - `app/collection/[category].tsx` (lines 84–86, 156): `handleProductPress` သည် `/product/${productId}` သို့ သွားရမည့်အစား `router.push('/cart')` ဖြစ်နေသည်။ Product card နှိပ်လျှင်ရော `Add` button နှိပ်လျှင်ပါ Cart screen သို့ တန်းရောက်သွားသည်။
+2. **Collection Screen တွင် Scroll ဆွဲမရခြင်း**
+   - `app/collection/[category].tsx` (line 107): `products.map(...)` ကို `<View>` ထဲတွင်သာ ထည့်ထားသဖြင့် product များလာလျှင် အောက်သို့ scroll ဆွဲ၍ မရပါ။
+3. **Product Detail Modal တွင် Crash / `undefined` ပြသည့် Bug**
+   - `app/product/[id].tsx` (lines 78–135, 189, 196): Product ID `4`, `5`, `6` တို့တွင် `rating` နှင့် `reviews` fields များ မပါဝင်ပါ။ ထို့ကြောင့် `Math.floor(product.rating)` သည် `NaN` ဖြစ်ပြီး `(undefined reviews)` ပုံစံ ဖြစ်နေသည်။
+4. **Product Detail Image Gallery Size ကို `400` Fix ထားခြင်း**
+   - `app/product/[id].tsx` (lines 239–242): `productImage` ကို `width: 400, height: 400` fixed ပေးထားသဖြင့် screen width 400px မဟုတ်သော ဖုန်းများတွင် `pagingEnabled` slide ကွက်တိမကျ ဖြစ်နေသည်။ (`useWindowDimensions().width` သုံးသင့်သည်။)
+5. **Product Detail Modal တွင် Close/Back Button နှင့် Wishlist Button မပါခြင်း**
+   - `app/product/[id].tsx`: `presentation: 'modal'` ဖြစ်သော်လည်း header back/close button မပါသဖြင့် Web နှင့် Android အချို့နေရာများတွင် ပြန်ထွက်ရခက်သည်။ Heart/Wishlist button လည်း ထည့်သင့်သည်။
+6. **Cart Screen တွင် Checkout Button ပိတ်ထားခြင်း**
+   - `app/(tabs)/cart.tsx` (lines 75–77): `Proceed to Checkout` button ကို comment ပိတ်ထားသဖြင့် ဝယ်ယူမှု အဆုံးသတ်၍ မရပါ။
+   - `quantity` လျှော့ရာတွင်လည်း `1` အောက် လျှော့၍မရဘဲ (line 44) `0` ဖြစ်လျှင် remove confirm လုပ်ပေးသည့် UX မရှိပါ။
+7. **Profile Screen ရှိ Menu Button များ အလုပ်မလုပ်ခြင်း**
+   - `app/(tabs)/profile.tsx` (lines 55, 72, 77, 88, 107): `Edit Profile`, `Shipping Address`, `Payment Methods`, Recent Orders, `Log Out` တို့တွင် `onPress` မပါသေးပါ။
+8. **Home Screen Category Card Touch Area သေးခြင်း**
+   - `app/(tabs)/index.tsx` (line 104): Category card တစ်ခုလုံးကို `<Pressable>` လုပ်ထားသော်လည်း `onPress` မထည့်ဘဲ `Shop Now` button လေးပေါ်တွင်သာ `onPress` ထည့်ထားသည်။
+
+### 3.2 Data, Currency & Persistence ပြဿနာများ
+9. **ငွေကြေးယူနစ် (Currency) မတူညီခြင်း**
+   - `index.tsx`, `collection/[category].tsx`, `favorites.tsx` တို့တွင် `MMK` ဟုပြပြီး `search.tsx`, `cart.tsx`, `profile.tsx`, `product/[id].tsx` တို့တွင် `$` ဟု ပြနေသည်။ တစ်ခုတည်း (ဥပမာ `MMK`) ဖြစ်အောင် ညှိသင့်သည်။
+10. **Product Data များ Screen အလိုက် ကွဲလွဲနေခြင်း**
+    - `search.tsx` / `product/[id].tsx` တွင် ID `6` သည် `Wireless Earbuds` ဖြစ်ပြီး `collection/[category].tsx` တွင် ID `6` သည် `Leather Wallet` ဖြစ်နေသည်။ ထို့အပြင် `collection/[category].tsx` ရှိ ID `11` (`Luxury Perfume`) သည် `product/[id].tsx` တွင် မရှိသဖြင့် `Product not found` ဖြစ်မည်။ Shared data source (`data/products.ts` သို့မဟုတ် API) တစ်ခုတည်းသို့ စုစည်းသင့်သည်။
+11. **Cart နှင့် Wishlist Data များ App ပိတ်လျှင် ပျောက်သွားခြင်း**
+    - `store/cartStore.ts` နှင့် `store/wishlistStore.ts` တို့တွင် Persistence (`AsyncStorage` / `MMKV`) မပါသေးပါ။
+
+### 3.3 Layout & Visual Design Polish
+12. **Floating Tab Bar နှင့် Bottom Content ထပ်နေခြင်း**
+    - `app/components/CustomTabBar.tsx` သည် `position: 'absolute', bottom: 10` ဖြစ်ပြီး Safe Area bottom inset ကို ထည့်မတွက်ထားပါ။
+    - `index.tsx`, `search.tsx`, `profile.tsx` တို့တွင် scroll content အောက်ခြေ padding (`paddingBottom: 100`) မပါသဖြင့် အောက်ဆုံး item များကို tab bar က ဖုံးနေနိုင်သည်။
+13. **Theme / Design System မညီညာခြင်း**
+    - `Home` နှင့် `Collection` တွင် Dark background (`#000`) ပေါ်၌ White card (`#FFF`) နှင့် raw `color: 'red'` brand text သုံးထားသော်လည်း `Search` နှင့် `Profile` တွင် Dark card (`#1A1A1A`) များ သုံးထားသည်။
+    - `CustomTabBar.tsx` တွင် Icon library 4 မျိုး (`MaterialIcons`, `FontAwesome`, `Feather`, `FontAwesome5`) ရောသုံးထားသည်။ တစ်မျိုးတည်း (ဥပမာ `Ionicons` သို့မဟုတ် `Feather`) ညှိသင့်သည်။
+    - Cart ထဲထည့်လိုက်ချိန်တွင် Toast / Haptic feedback (`expo-haptics` package ရှိပြီးသားဖြစ်သော်လည်း မသုံးထားပါ) ထည့်ပေးသင့်သည်။
+
+---
+
+## 4. SDK, Dependencies & TypeScript Update လုပ်သင့်သည့် အချက်များ
+
+1. **TypeScript Error 36 ခု ရှင်းလင်းရန် (`npx tsc --noEmit` ရလဒ်)**
+   - `app/components/CustomTabBar.tsx` & `app/(tabs)/_layout.tsx`: `CustomTabBarProps` type တွင် `totalItems: number` ထပ်ထည့်ရန်။
+   - `app/collection/[category].tsx`: `ViewStyle`, `TextStyle`, `ImageStyle` များကို `'react-native'` မှ import မလုပ်ဘဲ သုံးထားသဖြင့် Error 24 ခုတက်နေသည်။
+   - `app/(tabs)/index.tsx` & `app/collection/[category].tsx`: `*.png` import အတွက် type declaration (`expo-env.d.ts` / `declarations.d.ts`) စစ်ဆေးရန်။
+   - `app/(tabs)/search.tsx` (line 132): Web-only style ဖြစ်သော `outlineStyle: 'none'` ကို `StyleSheet.create` ထဲ ထည့်ထားသဖြင့် TS error တက်နေသည်။
+   - `app/product/[id].tsx`: `PRODUCTS` object ကို `Record<number, Product>` type သတ်မှတ်ရန်။
+2. **Reanimated / Worklets Version ညှိရန် — ပြီးစီး (2026-12-10)**
+   - **မှတ်တမ်းအခြေအနေ:** ဤအချက်သည် SDK 54 အောက်တွင် လုပ်ခဲ့သော ပြင်ဆင်မှုဖြစ်သည်။ နောက်ပိုင်း Phase 4.4 တွင် SDK 58 အတွက် version အသစ်များသို့ ဆက်ရွှေ့ထားသည်။
+   - Expo SDK 54 ၏ `bundledNativeModules.json` သတ်မှတ်ချက်အတိုင်း `react-native-reanimated: ~4.1.1` (ဤအဆင့်ပြီးချိန် resolved `4.1.6`) နှင့် `react-native-worklets: 0.5.1` ကို manifest၊ lockfile နှင့် installed dependencies တွင် ကိုက်ညီကြောင်း စစ်ဆေးခဲ့သည်။ Worklets `0.7.1` ကို ဖယ်ရှားပြီး package နှစ်ခုစလုံး version တစ်မျိုးစီသာ ရှိခဲ့သည်။
+   - `babel.config.js` မှ manual `react-native-reanimated/plugin` ကို ဖယ်ရှားပြီး Expo preset ၏ automatic Worklets plugin ကို သုံးထားသည်။ Project root မှ preset resolve မလုပ်နိုင်သော build error ကို `babel-preset-expo: ~54.0.12` dev dependency ထည့်၍ ဖြေရှင်းထားသည်။ `CustomTabBar.tsx` ရှိ mismatch ကြောင့် ပိတ်ထားကြောင်း comment နှင့် unused commented imports များကို ဖယ်ရှားထားသည်။
+   - **စစ်ဆေးပြီး:** `npx tsc --noEmit`၊ `EXPO_OFFLINE=1 npx expo install --check`၊ dependency duplicate/compatibility checks နှင့် Android/iOS/Web Babel smoke checks အောင်မြင်သည်။ Platform သုံးခုလုံးတွင် Worklets plugin တစ်ခုသာ ပါဝင်ပြီး `0.5.1` ဖြင့် worklet compile လုပ်နိုင်သည်။ `EXPO_OFFLINE=1 npx expo export --platform all --clear --max-workers 2 --output-dir /tmp/komin-phase42-export` ဖြင့် Android/iOS Hermes bundles နှင့် Web static routes 15 ခုကို export လုပ်နိုင်သည်။
+   - **ပြန်ဖွင့်ရန်:** လက်ရှိ SDK 58 အတွက် restart/rebuild ညွှန်ကြားချက်ကို Phase 4.4 တွင် ကြည့်ရန်။ ဤအဆင့်တွင် device/simulator runtime ကို မစမ်းသပ်ခဲ့ပါ။
+3. **လိုအပ်သော Package များ ထည့်သွင်းပြီး မလိုအပ်သည်များ ဖယ်ရှားရန် — ပြီးစီး (2026-12-10)**
+   - **မှတ်တမ်းအခြေအနေ:** အောက်ပါ package ထည့်သွင်းမှုသည် SDK 54 အဆင့်မှတ်တမ်းဖြစ်ပြီး လက်ရှိ SDK 58 versions ကို Phase 4.4 တွင် ဆက်လက်ညှိထားသည်။
+   - **ထည့်ပြီး:** [Expo SDK 54 package သတ်မှတ်ချက်](https://github.com/expo/expo/blob/sdk-54/packages/expo/bundledNativeModules.json) အတိုင်း `expo-image: ~3.0.11` (resolved `3.0.11`) နှင့် `@react-native-async-storage/async-storage: 2.2.0` ကို ထည့်သွင်းထားပြီး manifest၊ lockfile နှင့် installed versions ကိုက်ညီသည်။
+   - **ဖယ်ရှားပြီး:** Source imports မရှိသော `react-icons` ကို manifest၊ lockfile နှင့် installed dependencies မှ ဖယ်ရှားထားသည်။ Unused `app/components/backuo.jsx` နှင့် `app/(tabs)/_layout.tsx` ရှိ unused `styles` ကိုလည်း ဖယ်ရှားထားသည်။ Backup file ကြောင့် ပေါ်နေသော `/components/backuo` route မပါဝင်တော့ပါ။
+   - **NativeWind စစ်ပြီး:** `tsconfig.json` တွင် `nativewind-env.d.ts` reference မရှိတော့ကြောင်း အတည်ပြုထားသည်။
+   - **စစ်ဆေးပြီး:** `npx tsc --noEmit`၊ `EXPO_OFFLINE=1 npx expo install --check`၊ package/lockfile consistency၊ `npm ls` နှင့် iOS/Android native autolinking checks အောင်မြင်သည်။ `EXPO_OFFLINE=1 npx expo export --platform all --clear --max-workers 2 --output-dir /tmp/komin-phase43-export` ဖြင့် Android/iOS Hermes bundles နှင့် Web static routes 14 ခုကို export လုပ်နိုင်သည်။ `git diff --check` လည်း အောင်မြင်သည်။
+   - **ဆက်လုပ်ရန်:** Packages များ အသင့်ဖြစ်ပြီး roadmap Phase 2 တွင် screens များကို `expo-image` ပြောင်းသုံးရန်၊ Phase 3 တွင် cart/wishlist persistence ကို AsyncStorage နှင့် ချိတ်ရန် ကျန်သည်။ Custom development client သုံးပါက native modules အသစ်များ ပါဝင်စေရန် rebuild လုပ်ရန်။ Device/simulator runtime ကို မစမ်းသပ်ရသေးပါ။
+4. **Expo SDK Version Status — SDK 58 သို့ upgrade ပြီး (2026-12-10)**
+   - **Status ပြင်ဆင်ချက်:** မူလမှတ်ချက်ရှိ SDK 54 ကို လက်ရှိ release ဟု ယူဆ၍ မရတော့ပါ။ [Expo maintenance policy](https://expo.dev/changelog/sdk-57) အရ SDK 54 critical-fix window သည် 2026 September/October အထိသာ ဖြစ်ပြီး [SDK 58](https://expo.dev/changelog/sdk-58) ကို 2026-10-15 တွင် ထုတ်ပြန်ထားသည်။ စစ်ဆေးသည့်နေ့ npm registry ၏ `latest` သည် `58.1.2` ဖြစ်သည်။
+   - **အဆင့်လိုက် ရွှေ့ပြောင်းမှု:** အသုံးပြုသူ ရွေးချယ်ထားသည့် SDK 58 target သို့ [Expo upgrade လမ်းညွှန်](https://docs.expo.dev/workflow/upgrading-expo-sdk-walkthrough/) အတိုင်း major တစ်ဆင့်စီ dependency alignment နှင့် TypeScript check လုပ်ပြီး ရွှေ့ထားသည်။
+
+     | အဆင့်ပြီးချိန် Expo | React | React Native | Expo Router | Dependency / TypeScript |
+     |---|---|---|---|---|
+     | `55.0.32` | `19.2.0` | `0.83.10` | `55.0.18` | အောင်မြင် |
+     | `56.0.24` | `19.2.3` | `0.85.3` | `56.2.22` | အောင်မြင် |
+     | `57.0.34` | `19.2.3` | `0.86.3` | `57.0.32` | အောင်မြင် |
+     | **`58.1.2`** | **`19.3.0`** | **`0.88.2`** | **`58.0.35`** | **အောင်မြင်** |
+
+   - **လက်ရှိ dependencies:** Expo modules အားလုံးကို SDK 58 ၏ `bundledNativeModules.json` အတိုင်း ညှိထားသည်။ Reanimated `4.7.1`၊ Worklets `0.13.0`၊ `expo-image 58.0.19`၊ AsyncStorage `2.2.0`၊ `babel-preset-expo 58.0.29`၊ TypeScript `6.0.3` နှင့် React types `19.3.x` ကို သုံးထားသည်။ SDK 58 manifest မှ clean lockfile ပြန်တွက်၍ `npm ci` အောင်မြင်ပြီး `npm ls --all` တွင် dependency problems မရှိပါ။
+   - **Router migration:** [SDK 55 → 56 migration](https://docs.expo.dev/router/migrate/sdk-55-to-56/) အတိုင်း `@react-navigation/*` imports/dependencies ကို ဖယ်ရှားပြီး tab types ကို `expo-router/js-tabs` မှ ယူထားသည်။ `components/CustomTabBar.tsx` သို့ component ရွှေ့ထားပြီး [SDK 58 API](https://docs.expo.dev/router/migrate/sdk-57-to-58/) အတိုင်း `emitter` / `navigateToTab(route.key)` ကို သုံးထားသည်။ `/components/CustomTabBar` route မပေါ်တော့ပါ။
+   - **Config / runtime:** SDK 55 တွင် ဖယ်ရှားထားသော `newArchEnabled` ကို `app.json` မှ ရှင်းထားပြီး Expo CLI က လိုအပ်သော image/splash/status-bar config plugins များကို ထည့်ထားသည်။ `.nvmrc` ဖြင့် Node 24 LTS ကို ရွေးထားပြီး `package.json` engines ကို supported Node lines နှင့် ညှိထားသည်။ စမ်းသပ်မှုများကို Node `24.12.0` ဖြင့် လုပ်ခဲ့သည်။
+   - **Web safe area:** [SDK 58 web safe-area လမ်းညွှန်](https://docs.expo.dev/develop/user-interface/safe-areas/#usage-with-web) အတိုင်း `global.css` တွင် root safe-area padding ထည့်ပြီး initial exported HTML တွင် stylesheet ပါဝင်ကြောင်း စစ်ထားသည်။ TypeScript 6 side-effect CSS import အတွက် `types/styles.d.ts` ထည့်ထားသည်။
+   - **အောင်မြင်သော checks:** `npx tsc --noEmit`၊ `EXPO_OFFLINE=1 npx expo install --check` (installed SDK map အသုံးပြု)၊ manifest/lock/installed version checks၊ native package duplicate checks၊ Android/iOS/Web Worklets compilation (`0.13.0`) နှင့် iOS/Android autolinking checks အောင်မြင်သည်။
+   - **Build / browser checks:** `npx expo export --platform all --clear --max-workers 2 --output-dir /tmp/komin-phase44-verified-export` ဖြင့် Android/iOS Hermes bundles နှင့် Web static routes 13 ခု export လုပ်နိုင်သည်။ Browser တွင် Home/Search/Cart/Profile tabs၊ product detail၊ search filtering၊ add-to-cart နှင့် quantity/total/badge updates ကို စမ်းထားပြီး runtime error မတွေ့ပါ။ `git diff --check` လည်း အောင်မြင်သည်။
+   - **Native generation:** မူရင်း source အပြင် `/tmp/komin-phase44-native` copy ထဲတွင် `npx expo prebuild --no-install --platform all` အောင်မြင်သည်။ iOS `SceneDelegate.swift` / `UIApplicationSceneManifest` ပါဝင်ပြီး minimum iOS target သည် `16.4` ဖြစ်သည်။ ဤ Mac တွင် Xcode အပြည့် မရှိသဖြင့် native binary build နှင့် device/simulator runtime ကို မစမ်းသပ်ရသေးပါ။
+   - **Expo Doctor:** `expo-doctor 1.21.9` checks **19/20 အောင်မြင်**သည်။ React Native Directory metadata check သည် `unexpected server response` ကြောင့် မပြီးနိုင်ခဲ့ပါ။ ဤ check ကို မပိတ်ထားဘဲ external service ပြန်ရချိန်တွင် ထပ်စစ်ရန် ကျန်သည်။
+   - **ပြန်ဖွင့်ရန်:** `nvm use` ပြီး `npx expo start --clear` ဖြင့် Metro ပြန်ဖွင့်ရန်။ ယခင် development client ကို SDK 58 native build အသစ်ဖြင့် rebuild လုပ်ပြီးမှ အသုံးပြုရန်။
+
+---
+
+## 5. ဦးစားပေး ပြင်ဆင်သင့်သည့် အဆင့်များ (Action Roadmap)
+
+| အဆင့် | ဦးစားပေး | လုပ်ဆောင်ရန် |
+|---|---|---|
+| **Phase 1** | **Critical Bugs & TS** | `collection/[category].tsx` navigation bug (`/cart` -> `/product/[id]`), `product/[id].tsx` missing `rating`/`reviews` & image width `400` fix, `tsc --noEmit` error 36 ခု ရှင်းလင်းခြင်း |
+| **Phase 2** | **Performance** | `CustomTabBar.tsx` မှ `console.log` ဖယ်ရှားခြင်း, `expo-image` ပြောင်းသုံးခြင်း, `ScrollView + .map()` များကို `FlatList` ပြောင်းခြင်း, Zustand selector များ optimize လုပ်ခြင်း, Reanimated/Worklets mismatch ဖြေရှင်းခြင်း |
+| **Phase 3** | **UX & Data** | Shared `products` data/API layer ထားခြင်း, Currency (`MMK`) တစ်မျိုးတည်းညှိခြင်း, Cart/Wishlist persistence (`AsyncStorage`), Checkout flow နှင့် Modal back button ထည့်ခြင်း, Tab bar safe-area & bottom padding ညှိခြင်း |

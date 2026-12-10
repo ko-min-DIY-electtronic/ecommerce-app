@@ -7,7 +7,6 @@
     "icon": "./assets/images/logo.png",
     "scheme": "uedc-app",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.uedc.app",
@@ -20,7 +19,14 @@
       "output": "static",
       "favicon": "./assets/images/logo.png"
     },
-    "plugins": ["expo-router"],
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-web-browser",
+      "expo-image",
+      "expo-splash-screen",
+      "expo-status-bar"
+    ],
     "experiments": {
       "typedRoutes": true
     },
