@@ -87,8 +87,11 @@
    - Cancel လုပ်လျှင် cart ကို ထိန်းထားပြီး confirm လုပ်ပြီးမှ item/quantity/total snapshot ကို ပြကာ cart ကို ရှင်းသည်။ Double submission ကို guard လုပ်ထားသည်။ Empty cart အတွက် shopping ပြန်သွားနိုင်ပြီး order submit မပြပါ။ Demo receipt သည် လက်ရှိ checkout screen မှာသာ ရှိပြီး payment/backend/order history persistence မချိတ်ထားပါ။
    - TypeScript နှင့် Android/iOS/Web export အောင်မြင်သည်။ Browser တွင် quantity 2 နှင့် total `$599.98`၊ required-field/phone validation၊ cancel၊ demo confirmation၊ cart clear နှင့် direct empty checkout ကို စစ်ပြီး runtime error မတွေ့ပါ။ Native device keyboard/runtime ကို မစမ်းသပ်ရသေးပါ။
    - `quantity` လျှော့ရာတွင်လည်း `1` အောက် လျှော့၍မရဘဲ (line 44) `0` ဖြစ်လျှင် remove confirm လုပ်ပေးသည့် UX မရှိပါ။
-7. **Profile Screen ရှိ Menu Button များ အလုပ်မလုပ်ခြင်း**
-   - `app/(tabs)/profile.tsx` (lines 55, 72, 77, 88, 107): `Edit Profile`, `Shipping Address`, `Payment Methods`, Recent Orders, `Log Out` တို့တွင် `onPress` မပါသေးပါ။
+7. **Profile Screen ရှိ Menu Button များ အလုပ်မလုပ်ခြင်း — Phase 3.1.7 Demo menus ပြီးစီး (2026-12-10)**
+   - Edit Profile နှင့် Shipping Address ကို validation ပါသည့် dialogs ဖြင့် ပြင်သိမ်းနိုင်သည်။ Name/email ကို Profile header တွင် ပြပြီး name/phone/address ကို နောက်ဖွင့်သည့် demo checkout တွင် prefill လုပ်သည်။ Cancel နှိပ်လျှင် draft changes မသိမ်းပါ။
+   - Payment Methods က demo checkout တွင် payment မကောက်ဘဲ saved method မရှိကြောင်း ဖော်ပြသည်။ Recent Orders နှစ်ခုလုံးကို နှိပ်၍ sample order details ကြည့်နိုင်သည်။ Favorites flow ကို ဆက်ချိတ်ထားသည်။
+   - Log Out confirmation ပြီးလျှင် demo profile/contact/address ကို ရှင်းပြီး Guest view ပြသည်။ Use demo profile ဖြင့် ပြန်စနိုင်သည်။ Profile state သည် လက်ရှိ app session တွင်သာ ရှိပြီး authentication backend နှင့် payment integration မပါသေးပါ။
+   - TypeScript၊ Android/iOS/Web export နှင့် browser form validation၊ save/cancel၊ payment info၊ sample order details၊ checkout prefill၊ logout cancel/confirm၊ demo reentry နှင့် Favorites စမ်းသပ်မှု အောင်မြင်သည်။ Native device keyboard/runtime ကို မစမ်းသပ်ရသေးပါ။
 8. **Home Screen Category Card Touch Area သေးခြင်း**
    - `app/(tabs)/index.tsx` (line 104): Category card တစ်ခုလုံးကို `<Pressable>` လုပ်ထားသော်လည်း `onPress` မထည့်ဘဲ `Shop Now` button လေးပေါ်တွင်သာ `onPress` ထည့်ထားသည်။
 

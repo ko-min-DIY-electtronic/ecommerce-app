@@ -4,6 +4,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useWishlistStore } from '../../store/wishlistStore';
+import { useState } from 'react';
+import { useProfileStore } from '../../store/profileStore';
+import { ProfileDialog, type ProfileDialogContent } from '../../components/ProfileDialog';
 
 const ORDERS = [
   {
@@ -44,6 +47,26 @@ function FavoritesBadge() {
 }
 
 export default function Profile() {
+  const name = useProfileStore((state) => state.name);
+  const email = useProfileStore((state) => state.email);
+  const active = useProfileStore((state) => state.active);
+  const useDemoProfile = useProfileStore((state) => state.useDemoProfile);
+  const [dialog, setDialog] = useState<ProfileDialogContent | null>(null);
+
+  if (!active) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.header}>
+          <Text style={styles.name}>Guest</Text>
+          <Text style={styles.email}>Demo profile logged out</Text>
+          <Pressable accessibilityRole="button" style={styles.menuItem} onPress={useDemoProfile}>
+            <Text style={styles.menuItemText}>Use demo profile</Text>
+          </Pressable>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <FlatList
@@ -66,14 +89,14 @@ export default function Profile() {
                   style={styles.profileImage}
                 />
               </View>
-              <Text style={styles.name}>Sarah Johnson</Text>
-              <Text style={styles.email}>sarah.johnson@example.com</Text>
+              <Text style={styles.name}>{name}</Text>
+              <Text style={styles.email}>{email}</Text>
             </View>
 
             {/* Account Settings */}
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Account Settings</Text>
-              <Pressable style={styles.menuItem}>
+              <Pressable accessibilityRole="button" style={styles.menuItem} onPress={() => setDialog('edit')}>
                 <Ionicons name="person-outline" size={24} color="#FFFFFF" />
                 <Text style={styles.menuItemText}>Edit Profile</Text>
                 <Ionicons name="chevron-forward" size={24} color="#666666" />
@@ -86,12 +109,12 @@ export default function Profile() {
                 <FavoritesBadge />
                 <Ionicons name="chevron-forward" size={24} color="#666666" />
               </Pressable>
-              <Pressable style={styles.menuItem}>
+              <Pressable accessibilityRole="button" style={styles.menuItem} onPress={() => setDialog('shipping')}>
                 <Ionicons name="location-outline" size={24} color="#FFFFFF" />
                 <Text style={styles.menuItemText}>Shipping Address</Text>
                 <Ionicons name="chevron-forward" size={24} color="#666666" />
               </Pressable>
-              <Pressable style={styles.menuItem}>
+              <Pressable accessibilityRole="button" style={styles.menuItem} onPress={() => setDialog('payment')}>
                 <Ionicons name="card-outline" size={24} color="#FFFFFF" />
                 <Text style={styles.menuItemText}>Payment Methods</Text>
                 <Ionicons name="chevron-forward" size={24} color="#666666" />
@@ -102,7 +125,7 @@ export default function Profile() {
         }
         renderItem={({ item: order }) => (
           <View style={styles.orderRow}>
-            <Pressable style={styles.orderItem}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`View sample order ${order.id}`} style={styles.orderItem} onPress={() => setDialog(order)}>
               <View style={styles.orderHeader}>
                 <Text style={styles.orderDate}>Order • {order.date}</Text>
                 <Text style={[
@@ -120,12 +143,13 @@ export default function Profile() {
           </View>
         )}
         ListFooterComponent={
-          <Pressable style={styles.logoutButton}>
+          <Pressable accessibilityRole="button" style={styles.logoutButton} onPress={() => setDialog('logout')}>
             <Ionicons name="log-out-outline" size={24} color="#FF3B30" />
             <Text style={styles.logoutText}>Log Out</Text>
           </Pressable>
         }
       />
+      {dialog !== null && <ProfileDialog content={dialog} onClose={() => setDialog(null)} />}
     </SafeAreaView>
   );
 }

@@ -8,6 +8,7 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { RemoteImage } from '../components/RemoteImage';
 import { useCartStore, type CartItem } from '../store/cartStore';
+import { useProfileStore } from '../store/profileStore';
 
 interface DemoOrder {
   reference: string;
@@ -20,9 +21,9 @@ interface DemoOrder {
 
 export default function Checkout() {
   const items = useCartStore((state) => state.items);
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [address, setAddress] = useState('');
+  const [name, setName] = useState(() => useProfileStore.getState().name);
+  const [phone, setPhone] = useState(() => useProfileStore.getState().phone);
+  const [address, setAddress] = useState(() => useProfileStore.getState().address);
   const [error, setError] = useState('');
   const [order, setOrder] = useState<DemoOrder | null>(null);
   const submitted = useRef(false);
