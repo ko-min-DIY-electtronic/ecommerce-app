@@ -81,7 +81,7 @@ export default function CheckoutStep2() {
                 <Text>အော်ဒါအချက်အလက်များကို အတည်မပြုနိုင်ပါ။ ပြန်သွားပြီး စစ်ဆေးပါ။</Text>
               ) : (
                 <View style={styles.summaryContainer}>
-                  {address?.policyVersion === 2 ? <CourierNotice /> : (<>
+                  {address?.policyVersion === 2 ? <CourierNotice summary /> : (<>
                     <View style={styles.summaryRow}>
                       <Text style={styles.summaryLabel}>စုစုပေါင်း</Text>
                       <Text style={styles.summaryValue}>
@@ -344,6 +344,8 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   grandTotalRow: {
+    flexWrap: 'wrap',
+    columnGap: 8,
     borderBottomWidth: 0,
     marginTop: 8,
     paddingTop: 16,
@@ -360,6 +362,7 @@ const styles = StyleSheet.create({
     textShadowRadius: 0.5,
   },
   grandTotalValue: {
+    marginLeft: 'auto',
     fontSize: 16,
     fontWeight: 'bold',
     color: colors.text.primary,

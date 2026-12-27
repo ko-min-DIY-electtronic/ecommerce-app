@@ -205,7 +205,7 @@ export default function CheckoutStep4() {
               <Text style={styles.sectionTitle}>အော်ဒါ အကျဉ်းချုပ်</Text>
 
               <View style={styles.summaryContainer}>
-                {addressInfo?.policyVersion === 2 ? <CourierNotice /> : (<>
+                {addressInfo?.policyVersion === 2 ? <CourierNotice summary /> : (<>
                   <View style={styles.summaryRow}>
                     <Text style={styles.summaryLabel}>စုစုပေါင်း</Text>
                     <Text style={styles.summaryValue}>
@@ -689,6 +689,8 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   grandTotalRow: {
+    flexWrap: 'wrap',
+    columnGap: 8,
     borderBottomWidth: 0,
     marginTop: 8,
     paddingTop: 16,
@@ -705,6 +707,7 @@ const styles = StyleSheet.create({
     textShadowRadius: 0.5,
   },
   grandTotalValue: {
+    marginLeft: 'auto',
     fontSize: 16,
     fontWeight: 'bold',
     color: colors.text.primary,
@@ -721,7 +724,8 @@ const styles = StyleSheet.create({
   backActionButton: {
     flex: 1,
     backgroundColor: colors.background.primary,
-    height: 58,
+    minHeight: 58,
+    paddingVertical: 6,
     borderRadius: 50,
     alignItems: 'center',
     justifyContent: 'center',
@@ -736,7 +740,8 @@ const styles = StyleSheet.create({
   continueActionButton: {
     flex: 1,
     backgroundColor: colors.button.primary,
-    height: 58,
+    minHeight: 58,
+    paddingVertical: 6,
     borderRadius: 50,
     alignItems: 'center',
     justifyContent: 'center',
@@ -746,6 +751,8 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   continueActionText: {
+    textAlign: 'center',
+    paddingHorizontal: 8,
     fontSize: 16,
     fontWeight: '700',
     color: '#FFFFFF',
