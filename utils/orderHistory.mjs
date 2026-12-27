@@ -35,7 +35,8 @@ export function historyQuery(owner, session, fetchOrders) {
         const user = row?.userId?._id ?? row?.userId;
         if (!row?._id || (user != null && user !== owner)) throw new Error('Invalid order');
         // Discard the nested product and contact data from the history cache.
-        return { _id: row._id, status: row.status, createdAt: row.createdAt };
+        return { _id: row._id, status: row.status, createdAt: row.createdAt,
+          ...(row.deliveryPaymentType === 'pay_to_courier' && { courier: true }) };
       }).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
     },
   };

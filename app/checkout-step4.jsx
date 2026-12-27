@@ -1,3 +1,4 @@
+import { checkoutRedirectUrl } from '../utils/storefrontPayment';
 import CourierNotice from '../components/CourierNotice';
 import { useCartStore } from '../store/cartStore';
 import React, { useCallback, useRef, useState } from 'react';
@@ -69,9 +70,11 @@ export default function CheckoutStep4() {
       router.replace('/payment_result');
       const data = result.redirect;
       if (data?.result === 'SUCCESS' && orderId) {
-        const { appid, merch_code, nonce_str, prepay_id, timestamp, sign } = data;
-        if (![appid, merch_code, nonce_str, prepay_id, timestamp, sign].every(Boolean)) return;
-        const redirectUrl = `https://komindiystore.com/kpay-redirect?appid=${appid}&merch_code=${merch_code}&nonce_str=${nonce_str}&prepay_id=${prepay_id}&timestamp=${timestamp}&sign=${sign}`;
+        const redirectUrl = checkoutRedirectUrl(data);
+        if (!redirectUrl) {
+          Alert.alert('KBZPay', 'ငွေချေမှုလင့်ခ် အတည်မပြုနိုင်ပါ။ အော်ဒါအသစ်မတင်ဘဲ အခြေအနေ ပြန်စစ်ပါ။');
+          return;
+        }
         setTimeout(async () => {
           if (session !== useCartStore.getState().session ||
               orderId !== useCheckoutStore.getState().checkoutData.orderResponse?.orderId) return;

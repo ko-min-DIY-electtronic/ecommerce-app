@@ -1,3 +1,4 @@
+import CourierNotice from '../../components/CourierNotice';
 import { memo, useMemo } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
@@ -88,12 +89,20 @@ function Receipt({ order, owner, session, query, retry }) {
         <View style={styles.section}>
           <Text style={styles.heading}>အော်ဒါ အကျဉ်းချုပ်</Text>
           <Row label="ပစ္စည်းဖိုး" value={money(bill.subtotal)} />
-          <Row label="ပို့ဆောင်ခ" value={money(bill.shipping)} />
+          {bill.courier ? (
+            <>
+              <CourierNotice />
+              <Row label="ဆိုင်သို့ ပေးပြီးငွေ" value={money(bill.paid)} />
+              {payment.verified && order.paymentMethod === KPAY && (
+                <Text style={styles.text}>ပစ္စည်းဖိုး ထပ်ပေးရန် မလိုပါ။</Text>
+              )}
+            </>
+          ) : <Row label="ပို့ဆောင်ခ" value={money(bill.shipping)} />}
           {bill.extra > 0 && <Row label="ဝန်ပိုကြေး" value={money(bill.extra)} />}
           {bill.weight > 0 && <Row label="အလေးချိန်" value={bill.weight + ' kg'} />}
           {bill.tax > 0 && <Row label="အခွန်" value={money(bill.tax)} />}
           {bill.discount > 0 && <Row label="လျှော့ငွေ" value={'−' + money(bill.discount)} />}
-          <Row label="စုစုပေါင်း" value={money(bill.total)} bold />
+          <Row label={bill.courier ? "ပစ္စည်းဖိုး စုစုပေါင်း" : "စုစုပေါင်း"} value={money(bill.total)} bold />
         </View>
       )}
     />

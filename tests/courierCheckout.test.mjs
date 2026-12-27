@@ -1,3 +1,4 @@
+import { orderSummary } from '../utils/orderDetail.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture, light, compileModule } from './helpers/cartFixture.mjs';
@@ -98,4 +99,25 @@ test('courier KBZPay receipt needs exact paid amount', () => {
     assert.equal(paymentStatus({ success: true, data }, { owner: 'A', orderId: 'ord', method: KPAY }),
       paidAmount === 6300 ? 'confirmed' : 'unknown');
   }
+});
+
+test('history uses the purchase policy, never current shipping rates or retail prices', () => {
+  const previous = { subTotal: 50000, finalAmount: 54000, delivery: {
+    baseDeliveryFee: 3000, additionalWeightCharge: 1000, calculatedDeliveryFee: 4000 } };
+  const legacy = orderSummary(previous);
+  assert.deepEqual([legacy.total, legacy.shipping, legacy.extra], [54000, 3000, 1000]);
+  const current = orderSummary({ ...previous, ...order, products: [{ quantity: 7, unitPrice: 900 }],
+    paidAmount: 0, subTotal: 6300 });
+  assert.deepEqual([current.courier, current.total, current.shipping, current.extra, current.showLineTotals],
+    [true, 6300, null, 0, true]);
+});
+
+test('mobile redirects encode provider fields and reject incomplete payment data', () => {
+  const { checkoutRedirectUrl } = compileModule('utils/storefrontPayment.ts')({});
+  const mock = { appid: 'mock', merch_code: 'shop', nonce_str: 'test', prepay_id: 'abc',
+    timestamp: '123456', sign: 'mock+test&field' };
+  const redirect = new URL(checkoutRedirectUrl(mock));
+  assert.equal(redirect.searchParams.get('sign'), mock.sign);
+  assert.equal(redirect.searchParams.size, 6);
+  assert.equal(checkoutRedirectUrl({ ...mock, sign: '' }), null);
 });

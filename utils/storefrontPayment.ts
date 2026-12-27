@@ -61,3 +61,13 @@ export function readKbzpayMessage(source: string, origin: string, data: string):
     return null;
   }
 }
+
+export function checkoutRedirectUrl(data: Record<string, unknown>): string | null {
+  const params = redirectFields.map(field => {
+    const value = data[field];
+    if (typeof value !== 'string' || !value.trim()) return null;
+    return field + '=' + encodeURIComponent(value);
+  });
+  if (params.includes(null)) return null;
+  return getKbzpayUrl('https://komindiystore.com/kpay-redirect?' + params.join('&'));
+}

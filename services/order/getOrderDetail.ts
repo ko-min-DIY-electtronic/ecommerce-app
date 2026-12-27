@@ -23,14 +23,16 @@ export interface OrderDetailResponse {
       sale: string;
     }>;
     address: string;
+    deliveryPaymentType?: 'pay_to_courier' | null;
+    policyVersion?: number;
     delivery: {
       deliveryZoneId: string;
       city: string;
       township: string;
-      baseDeliveryFee: number;
-      additionalWeightCharge: number;
+      baseDeliveryFee: number | null;
+      additionalWeightCharge: number | null;
       totalWeight: number;
-      calculatedDeliveryFee: number;
+      calculatedDeliveryFee: number | null;
     };
     subTotal: number | null;
     tax: number;

@@ -23,15 +23,17 @@ export function orderSummary(order) {
   const sum = lines.length && !lines.includes(null) ? amount(lines.reduce((a, b) => a + b, 0)) : null;
   // Some historical unit prices are retail even when a wholesale subtotal was charged.
   const subtotal = amount(order.subTotal) ?? amount(order.subtotal) ?? sum;
-  const base = amount(order.delivery?.baseDeliveryFee);
-  const fee = amount(order.delivery?.calculatedDeliveryFee) ?? base;
+  const courier = order.deliveryPaymentType === 'pay_to_courier';
+  const base = courier ? null : amount(order.delivery?.baseDeliveryFee);
+  const fee = courier ? null : amount(order.delivery?.calculatedDeliveryFee) ?? base;
   const extra = base !== null && fee > base ? fee - base : 0;
   const tax = amount(order.tax ?? 0);
   const discount = amount(order.discount ?? 0);
   const total = amount(order.finalAmount) ?? amount(order.totalAmount) ??
-    (subtotal !== null && fee !== null && tax !== null && discount !== null
+    (courier ? subtotal : subtotal !== null && fee !== null && tax !== null && discount !== null
       ? amount(subtotal + fee + tax - discount) : null);
   return {
+    ...(courier && { courier, paid: amount(order.paidAmount) }),
     products, subtotal, shipping: extra ? base : fee, extra, tax, discount, total,
     weight: amount(order.delivery?.totalWeight),
     showLineTotals: sum !== null && Math.abs(subtotal - sum) < 0.01,

@@ -24,6 +24,7 @@ const OrderCard = memo(function OrderCard({ order, onReorder }) {
           </View>
           <View style={styles.content}>
             <Text style={styles.orderDate}>{orderDate(order.createdAt)} မှ အော်ဒါ</Text>
+            {order.courier && <Text>ပို့ခကို ပို့ဆောင်သူထံ ပေးရန်</Text>}
             <Text style={styles.orderStatus}>{statusLabel(order.status)}</Text>
           </View>
         </View>
