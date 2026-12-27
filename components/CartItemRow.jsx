@@ -1,11 +1,13 @@
 import { memo } from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useCartStore } from '../store/cartStore';
+import { useLiveAddition } from '../hooks/useLiveAddition';
 import { colors } from '../constants/colors';
 import RemoteImage from './RemoteImage';
 
 function CartItemRow({ item }) {
+  const { busy, add } = useLiveAddition();
   const adjustQuantity = useCartStore(state => state.adjustQuantity);
 
   return (
@@ -35,6 +37,7 @@ function CartItemRow({ item }) {
           <View style={styles.quantityContainer}>
             <Pressable
               style={styles.quantityButton}
+              disabled={busy}
               onPress={() => adjustQuantity(item.id, -1)}
             >
               <Ionicons
@@ -47,13 +50,14 @@ function CartItemRow({ item }) {
             <Text style={styles.quantityText}>{item.quantity} ခု</Text>
             <Pressable
               style={styles.quantityButton}
-              onPress={() => adjustQuantity(item.id, 1)}
+              disabled={busy}
+              onPress={() => add(item, 1)}
             >
-              <Ionicons
+              {busy ? <ActivityIndicator size="small" /> : <Ionicons
                 name="add-circle-outline"
                 size={22}
                 color={colors.button.primary}
-              />
+              />}
             </Pressable>
           </View>
         </View>

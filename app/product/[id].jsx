@@ -21,7 +21,9 @@ import PageHeader from '../components/PageHeader';
 import { useCartStore } from '../../store/cartStore';
 import RemoteImage from '../../components/RemoteImage';
 import { useProductDetail } from '../../hooks/useProductDetail';
-import { validCode } from '../../utils/productDetail.mjs';
+import { useLiveAddition } from '../../hooks/useLiveAddition';
+import { unitPrice } from '../../utils/cartStorage.mjs';
+import { stockItem, validCode } from '../../utils/productDetail.mjs';
 import colors from '../../constants/colors';
 
 const Gallery = memo(function Gallery({ images }) {
@@ -105,61 +107,27 @@ function ProductContent({ product, query, retry }) {
   const existingCartItem = useCartStore(state => state.items.find(item => item.id === product._id));
   const insets = useSafeAreaInsets();
   const headerHeight = 56 + insets.top; // Approximate header height (padding + content + safe area)
-  const addItem = useCartStore((state) => state.addItem);
-  const updateQuantity = useCartStore((state) => state.updateQuantity);
+  const session = useCartStore(state => state.session);
+  const { busy: buying, add } = useLiveAddition();
   const [quantity, setQuantity] = useState(0);
-  const [buying, setBuying] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const existing = existingCartItem?.quantity ?? 0;
+  const total = existing + quantity;
+  const available = Math.max(0, product.stockQuantity - existing);
+  const item = stockItem(product, 1);
+  const price = item ? unitPrice(item, total) : 0;
+  const canAdd = !!item && available > 0 && !buying;
+  const canIncrease = canAdd && quantity < product.stockQuantity;
 
   useEffect(() => {
-    if (existingCartItem) {
-      setQuantity(existingCartItem.quantity);
-    }
-  }, [existingCartItem]);
-
-  const handleQuantityChange = (change) => {
-    const newQuantity = quantity + change;
-    if (newQuantity >= 0 && product && newQuantity <= product.stockQuantity) {
-      setQuantity(newQuantity);
-    }
-  };
+    setQuantity(0);
+    setShowSuccessModal(false);
+  }, [session]);
 
   const handleBuyProduct = async () => {
-    if (quantity > 0 && product && !buying) {
-      const session = useCartStore.getState().session;
-      setBuying(true);
-      try {
-        // Simulate a brief delay to show the loading modal
-        await new Promise((resolve) => setTimeout(resolve, 100));
-
-        if (session !== useCartStore.getState().session) return;
-        if (existingCartItem) {
-          updateQuantity(existingCartItem.id, quantity);
-        } else {
-          addItem(
-            {
-              id: product._id,
-              productCode: product.productCode,
-              name: product.name,
-              image: product.images?.[0]?.url || '',
-              retailUnitPrice: product.isDiscounted
-                ? product.retailUnitPrice -
-                  product.retailUnitPrice * (product.discountPercentage / 100)
-                : product.retailUnitPrice,
-              wholeSale: product.wholeSale || [],
-              unitWeight: product.unitWeight || 0,
-            },
-            quantity,
-          );
-        }
-
-        // Show success modal instead of direct navigation
-        setShowSuccessModal(true);
-      } catch (error) {
-        console.error('Error adding to cart:', error);
-      } finally {
-        setBuying(false);
-      }
+    if (canAdd && quantity > 0 && await add(product, quantity)) {
+      setQuantity(0);
+      setShowSuccessModal(true);
     }
   };
 
@@ -219,14 +187,9 @@ function ProductContent({ product, query, retry }) {
           <View style={styles.specsItem}>
             <Text style={styles.specsTitle}>သိုလှောင်မှု</Text>
             <Text style={styles.specValue}>
-              {product.onSale ? 'ပစ္စည်းရှိ' : 'Store in'}
+              {product.onSale && product.stockQuantity ? product.stockQuantity + ' ခု' : 'လက်ရှိ ဝယ်ယူမရပါ'}
             </Text>
           </View>
-
-          {/* <View style={styles.specsItem}>
-            <Text style={styles.specsTitle}>လက်ကျန် အရေအတွက်</Text>
-            <Text style={styles.specValue}>{product.stockQuantity}</Text>
-          </View> */}
 
           <View style={styles.specsItem}>
             <Text style={styles.specsTitle}>အလေးချိန်</Text>
@@ -280,6 +243,21 @@ function ProductContent({ product, query, retry }) {
         )}
       </ScrollView>
 
+      <View style={styles.preview}>
+        <Text style={styles.previewText}>
+          Cart ထဲမှာ {existing} ခု · ထပ်ထည့်မယ် {quantity} ခု · စုစုပေါင်း {total} ခု
+        </Text>
+        {item && total > 0 && (
+          <Text style={styles.previewPrice}>
+            တစ်ခု MMK {price.toLocaleString()} · စုစုပေါင်း MMK {(total * price).toLocaleString()}
+          </Text>
+        )}
+        {((!canAdd && !buying) || quantity > available) && (
+          <Text style={styles.limit}>
+            {item && available > 0 ? available + ' ခုသာ ထပ်ထည့်နိုင်ပါတယ်။' : 'လက်ရှိ ထပ်ထည့်မရပါ။'}
+          </Text>
+        )}
+      </View>
       <View style={styles.bottomBar}>
         <View style={styles.quantitySelector}>
           <TouchableOpacity
@@ -287,8 +265,8 @@ function ProductContent({ product, query, retry }) {
               styles.quantityButton,
               quantity === 0 && styles.quantityButtonDisabled,
             ]}
-            onPress={() => handleQuantityChange(-1)}
-            disabled={quantity === 0}
+            onPress={() => setQuantity(value => Math.max(0, value - 1))}
+            disabled={quantity === 0 || buying}
           >
             <Ionicons
               name="remove"
@@ -300,53 +278,30 @@ function ProductContent({ product, query, retry }) {
           <TouchableOpacity
             style={[
               styles.quantityButton,
-              (product.onSale === false ||
-                quantity === product.stockQuantity) &&
-                styles.quantityButtonDisabled,
+              !canIncrease && styles.quantityButtonDisabled,
             ]}
-            onPress={() => handleQuantityChange(1)}
-            disabled={
-              product.onSale === false || quantity === product.stockQuantity
-            }
+            onPress={() => setQuantity(value => Math.min(product.stockQuantity, value + 1))}
+            disabled={!canIncrease}
           >
             <Ionicons
               name="add"
               size={20}
-              color={
-                product.onSale === false || quantity === product.stockQuantity
-                  ? '#CCCCCC'
-                  : '#000000'
-              }
+              color={canIncrease ? '#000000' : '#CCCCCC'}
             />
           </TouchableOpacity>
         </View>
         <TouchableOpacity
-          style={[styles.buyButton, quantity === 0 && styles.buyButtonDisabled]}
+          style={[styles.buyButton, (quantity === 0 || !canAdd) && styles.buyButtonDisabled]}
           onPress={handleBuyProduct}
-          disabled={quantity === 0 || buying}
+          disabled={quantity === 0 || !canAdd}
         >
           {buying ? (
             <ActivityIndicator size="small" color="#FFFFFF" />
           ) : (
-            <Text style={styles.buyButtonText}>ပစ္စည်း ဝယ်မယ်</Text>
+            <Text style={styles.buyButtonText}>Cart ထဲထည့်မယ်</Text>
           )}
         </TouchableOpacity>
       </View>
-
-      {/* Loading Modal */}
-      <Modal
-        transparent={true}
-        visible={buying}
-        animationType="fade"
-        statusBarTranslucent={true}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <ActivityIndicator size="large" color={colors.button.primary} />
-            <Text style={styles.modalText}>Adding to cart...</Text>
-          </View>
-        </View>
-      </Modal>
 
       {/* Success Modal */}
       <Modal
@@ -539,6 +494,10 @@ const styles = StyleSheet.create({
     color: colors.text.secondary,
     marginBottom: 8,
   },
+  preview: { paddingHorizontal: 16, paddingVertical: 8, gap: 4, backgroundColor: '#F6F6F6' },
+  previewText: { color: '#555', fontSize: 13 },
+  previewPrice: { color: '#151515', fontSize: 14, fontWeight: '600' },
+  limit: { color: '#934200', fontSize: 13 },
   bottomBar: {
     flexDirection: 'row',
     alignItems: 'center',

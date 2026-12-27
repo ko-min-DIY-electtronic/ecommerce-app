@@ -28,7 +28,15 @@ interface ReorderBatch {
   additions: CartItem[];
 }
 
+interface CartReview {
+  owner: string | null;
+  session: number;
+  revision: number;
+  items: CartItem[];
+}
+
 interface CartStore {
+  applyCartReview: (review: CartReview) => boolean;
   applyReorder: (batch: ReorderBatch) => boolean;
   items: CartItem[];
   owner: string | null;
@@ -72,6 +80,24 @@ export const useCartStore = create<CartStore>((set, get) => {
       const existing = items.find(row => row.id === item.id);
       if (existing) updateQuantity(existing.id, existing.quantity + quantity);
       else commit([...items, item]);
+    },
+
+    applyCartReview: ({ owner, session, revision, items }) => {
+      const current = get();
+      if (!current.ready || current.owner !== owner || current.session !== session ||
+          current.revision !== revision) return false;
+      const seen = new Set<string>();
+      const next: CartItem[] = [];
+      for (const row of items) {
+        const key = String(row.id);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        const item = row === current.items[next.length] ? row : cartItem(row, row.quantity);
+        if (!item || item.price !== row.price) return false;
+        next.push(item);
+      }
+      commit(next);
+      return true;
     },
 
     applyReorder: ({ owner, session, revision, additions }) => {

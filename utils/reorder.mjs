@@ -1,4 +1,5 @@
-import { cartItem, unitPrice } from './cartStorage.mjs';
+import { stockItem } from './productDetail.mjs';
+import { unitPrice } from './cartStorage.mjs';
 import { canReorder } from './orderHistory.mjs';
 import { checkedOrder } from './orderDetail.mjs';
 
@@ -31,21 +32,11 @@ function checkLine(line, result, existing) {
   const product = body?.data ?? body;
   if (!result?.success || body?.success === false || !product) return skipped('unknown');
   if (product._id !== line.id || product.productCode !== line.code) return skipped('mismatch');
-  const { stockQuantity, onSale, unitWeight, retailUnitPrice, discountPercentage, isDiscounted } = product;
-  if (onSale === false || product.isDeleted || stockQuantity === 0) return skipped('unavailable');
-  if (onSale !== true || !Number.isSafeInteger(stockQuantity) || stockQuantity < 0 ||
-      !Number.isFinite(unitWeight) || unitWeight <= 0 || !Number.isFinite(retailUnitPrice) ||
-      !validText(product.name) || (isDiscounted != null && typeof isDiscounted !== 'boolean') ||
-      (isDiscounted && (!Number.isFinite(discountPercentage) || discountPercentage < 0 ||
-        discountPercentage > 100))) return skipped('invalid');
-  const add = Math.min(line.wanted, stockQuantity - existing);
+  if (product.onSale === false || product.isDeleted || product.stockQuantity === 0) return skipped('unavailable');
+  if (!Number.isSafeInteger(product.stockQuantity) || product.stockQuantity < 0) return skipped('invalid');
+  const add = Math.min(line.wanted, product.stockQuantity - existing);
   if (add <= 0) return skipped('limit');
-  const addition = cartItem({
-    id: line.id, productCode: line.code, name: product.name, unitWeight,
-    image: product.images?.[0]?.url || '', wholeSale: product.wholeSale ?? [],
-    retailUnitPrice: isDiscounted
-      ? retailUnitPrice - retailUnitPrice * (discountPercentage / 100) : retailUnitPrice,
-  }, add);
+  const addition = stockItem(product, add);
   if (!addition) return skipped('invalid');
   const total = existing + add;
   return { ...line, name: product.name, add, total, price: unitPrice(addition, total), addition };

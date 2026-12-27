@@ -33,3 +33,14 @@ mock GET. Five alternating warm revisits with 50 images after one warmup pair.
 Median mount to gallery layout 1148 → 290 ms, GETs per revisit 1 → 0.
 Image views rendered within 520 ms of layout 50 → 2. These measurements
 include emulator scheduling, not download or image decoding time.
+
+### 8.2 verification
+
+64/64 tests, TypeScript, selected JS/JSX and diff checks passed. React screen
+fixture verified 2 + 5 at the 900 MMK tier (6,300 MMK), rapid double press,
+and one read for plus, none for minus. Verified guest restore and login.
+Same Android setup, five alternating direct presses of the actual add handlers
+after warmup, adding 5 to an empty cart, mock 40 ms GET. Median handler time
+159 → 76 ms, stock GETs 0 → 1. Real latency depends on the network.
+The initial harness set quantity before mount effects settled. Reran after
+waiting for the screen to mount and verified the resulting cart each time.
