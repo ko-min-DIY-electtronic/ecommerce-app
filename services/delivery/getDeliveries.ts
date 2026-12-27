@@ -25,7 +25,6 @@ export const getDeliveries = async (): Promise<GetDeliveriesResponse> => {
     const response = await api.get('api/v1/delivery');
     return response.data;
   } catch (error: any) {
-    console.error('Error fetching deliveries:', error);
     throw new Error(
       error.response?.data?.message ||
       error.message ||

@@ -1,5 +1,5 @@
 import { useCartStore } from '../store/cartStore';
-import React, { useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -11,10 +11,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { finishOrder, useCheckoutStore } from '../store/checkoutStore';
+import { useRouter, useFocusEffect } from 'expo-router';
+import { useCheckoutStore } from '../store/checkoutStore';
 import { useAuthStore } from '../store/authStore';
-import { createOrder } from '../services/order/createOrder';
+import { useAddressesChanged } from '../hooks/useAddresses';
+import { submission } from '../services/order/checkoutFlow';
 import colors from '../constants/colors';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import CheckoutItemRow, { checkoutItemKey } from '../components/CheckoutItemRow';
@@ -28,6 +29,7 @@ const renderRow = ({ item }) => <CheckoutItemRow item={item} styles={styles} />;
 
 export default function CheckoutStep4() {
   const router = useRouter();
+  const invalidateAddress = useAddressesChanged();
   const checkoutData = useCheckoutStore(state => state.checkoutData);
   const user = useAuthStore(state => state.user);
   const [isCreatingOrder, setIsCreatingOrder] = useState(false);
@@ -40,118 +42,52 @@ export default function CheckoutStep4() {
   // Get selected payment method from checkout store or default to prepayment
   const selectedPaymentMethod = paymentInfo?.selectedMethod;
 
+  const active = useRef(false);
+  useFocusEffect(useCallback(() => {
+    active.current = true;
+    setIsCreatingOrder(false);
+    return () => { active.current = false; };
+  }, []));
+
   const handleCreateOrder = async () => {
-    const { session, owner } = useCartStore.getState();
-    const deliveryZone = addressInfo?.deliveryZone;
-    if (!user || !owner || owner !== user._id) {
-      Alert.alert('Error', 'User not authenticated');
-      return;
-    }
-
-    if (
-      !contactInfo ||
-      !addressInfo ||
-      !orderItems.length ||
-      !orderSummary ||
-      !paymentInfo?.selectedMethod ||
-      !deliveryZone
-    ) {
-      setModalMessage('အော်ဒါတင်ရန် လိုအပ်သော အချက်အလက်များ မပြည့်စုံသေးပါ။');
-      setShowErrorModal(true);
-      return;
-    }
-
+    if (submission.isBusy() || isCreatingOrder) return;
+    const { session } = useCartStore.getState();
+    const current = () => active.current && useCartStore.getState().session === session;
     setIsCreatingOrder(true);
-
-    try {
-      if (!orderItems || orderItems.length === 0) {
-        throw new Error('No items in cart');
-      }
-      if (!addressInfo?.fullAddress) {
-        throw new Error('Address is required');
-      }
-
-      const products = orderItems.map((item) => ({
-        stockId: item.id.toString(), // Convert number to string
-        quantity: item.quantity,
-      }));
-
-      const orderData = {
-        products,
-        address: addressInfo.fullAddress,
-        deliveryZone: deliveryZone,
-        platform: 'ecommerce',
-        paymentMethod: paymentInfo.selectedMethod,
-        delivery: {
-          totalWeight: orderSummary.totalWeight,
-          calculatedDeliveryFee: orderSummary.shippingFee + orderSummary.overweightCharge,
-          baseDeliveryFee: orderSummary.shippingFee,
-          additionalWeightCharge: orderSummary.overweightCharge,
-        },
-        subTotal: orderSummary.subtotal,
-        tax: 0,
-        discount: 0,
-        finalAmount: orderSummary.grandTotal,
-        paidAmount: orderSummary.grandTotal,
-      };
-
-      // console.log("orderData", orderData);
-
-      // Additional validation for API requirements
-
-      if (!orderData.products || orderData.products.length === 0) {
-        throw new Error('Products cannot be empty');
-      }
-      if (!orderData.address || orderData.address.trim() === '') {
-        throw new Error('Address cannot be empty');
-      }
-      if (!orderData.deliveryZone || orderData.deliveryZone.trim() === '') {
-        throw new Error('Delivery zone is required');
-      }
-
-      const response = await createOrder(orderData);
-
-      if (session !== useCartStore.getState().session) return;
-      if (!response.success || !response.data?.orderId) throw new Error('Order was not accepted');
-      // Save order response to store for use in result pages
-      useCheckoutStore.getState().setOrderResponse(response.data, checkoutData.cartRevision);
-      // Handle KPAY payment redirection
-      const kpayData = response.data?.kpay;
-      if (kpayData && kpayData.result === 'SUCCESS') {
-        const { appid, merch_code, nonce_str, prepay_id, timestamp, sign } =
-          kpayData;
+    const result = await submission.submit(checkoutData, user?._id, current);
+    if (!current()) return;
+    setIsCreatingOrder(false);
+    if (result.kind === 'pending' || result.kind === 'unknown') {
+      const orderId = useCheckoutStore.getState().checkoutData.orderResponse?.orderId;
+      router.replace('/payment_result');
+      const data = result.redirect;
+      if (data?.result === 'SUCCESS' && orderId) {
+        const { appid, merch_code, nonce_str, prepay_id, timestamp, sign } = data;
+        if (![appid, merch_code, nonce_str, prepay_id, timestamp, sign].every(Boolean)) return;
         const redirectUrl = `https://komindiystore.com/kpay-redirect?appid=${appid}&merch_code=${merch_code}&nonce_str=${nonce_str}&prepay_id=${prepay_id}&timestamp=${timestamp}&sign=${sign}`;
-        try {
-          setIsCreatingOrder(false);
-          router.replace('/payment_result');
-          setTimeout(() => {
-            if (session !== useCartStore.getState().session) return;
-            WebBrowser.openBrowserAsync(redirectUrl);
-          }, 1000);
-        } catch (err) {
-          console.error('Failed to open KPAY redirect URL:', err);
-          Alert.alert('Error', 'Could not open KPAY payment page.');
-        }
-      } else {
-        setIsCreatingOrder(false);
-        if (selectedPaymentMethod === 'k-pay') {
-          // An accepted payment request alone does not confirm payment.
-          router.replace('/payment_result');
-          return;
-        }
-        if (!finishOrder(response.data.orderId, session)) return;
-        // Navigate to success page
-        router.replace('/order-success');
+        setTimeout(async () => {
+          if (session !== useCartStore.getState().session ||
+              orderId !== useCheckoutStore.getState().checkoutData.orderResponse?.orderId) return;
+          try {
+            await WebBrowser.openBrowserAsync(redirectUrl);
+          } catch {
+            Alert.alert('KBZPay', 'ငွေချေမှု စာမျက်နှာ မဖွင့်နိုင်ပါ။ အော်ဒါအခြေအနေ ပြန်စစ်ပါ။');
+          }
+        }, 1000);
       }
-    } catch (error) {
-      setIsCreatingOrder(false);
+    } else if (result.kind === 'review' || result.kind === 'rejected') {
+      setModalMessage('အော်ဒါ မတင်ရသေးပါ။ ပစ္စည်း၊ လိပ်စာနဲ့ ပို့ခကို ပြန်စစ်ပါ။');
+      setShowErrorModal(true);
+    } else if (result.kind === 'method') {
+      Alert.alert('အသိပေးချက်', 'ငွေချေနည်း ပြန်ရွေးပါ။');
+      router.replace('/checkout-step3');
+    } else if (result.kind === 'storage' || result.kind === 'retry') {
       Toast.show({
-        type: 'info',
-        text1: 'Info',
-        text2:
-          error?.response?.data?.message ||
-          error?.message ||
-          'အော်ဒါတင်ရာတွင် အမှားဖြစ်ပွားပါသည်',
+        type: 'error',
+        text1: 'အော်ဒါ မပို့ရသေးပါ။',
+        text2: result.kind === 'storage'
+          ? 'မှတ်တမ်း မသိမ်းနိုင်ပါ။ စက်ထဲတွင် နေရာလွတ်ရှိမရှိ စစ်ဆေးပြီး App ပြန်ဖွင့်ပါ။'
+          : 'အချက်အလက် စစ်ဆေးမရပါ။ ပြန်လည်ကြိုးစားပါ။',
       });
     }
   };
@@ -369,10 +305,12 @@ export default function CheckoutStep4() {
       </View>
       <OrderLoadingModal visible={isCreatingOrder} />
       <DeliveryZoneErrorModal
+        title="အော်ဒါကို ပြန်စစ်ပါ"
         visible={showErrorModal}
         onClose={() => {
           setShowErrorModal(false);
-          router.push('/checkout-step1');
+          invalidateAddress();
+          router.replace('/checkout-step1');
         }}
         message={modalMessage}
       />

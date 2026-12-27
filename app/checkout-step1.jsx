@@ -31,19 +31,19 @@ const SkeletonItem = ({ style }) => {
 
   React.useEffect(() => {
     const animation = Animated.loop(Animated.sequence([
-        Animated.timing(animatedValue, {
-          toValue: 1,
-          duration: 1000,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(animatedValue, {
-          toValue: 0,
-          duration: 1000,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ]));
+      Animated.timing(animatedValue, {
+        toValue: 1,
+        duration: 1000,
+        easing: Easing.inOut(Easing.ease),
+        useNativeDriver: true,
+      }),
+      Animated.timing(animatedValue, {
+        toValue: 0,
+        duration: 1000,
+        easing: Easing.inOut(Easing.ease),
+        useNativeDriver: true,
+      }),
+    ]));
     animation.start();
     return () => animation.stop();
   }, [animatedValue]);
@@ -70,7 +70,7 @@ const SkeletonItem = ({ style }) => {
 export default function CheckoutStep1() {
   const router = useRouter();
   const user = useAuthStore(state => state.user);
-  const { addresses: userAddresses, loading, error, retry } = useAddresses();
+  const { addresses: userAddresses, focused, loading, error, retry } = useAddresses();
   const resetDelivery = useCheckoutStore(state => state.resetDelivery);
   const saved = useCheckoutStore(state => state.checkoutData.addressInfo);
   const [selectedAddressType, setSelectedAddressType] = useState(saved?.addressId ?? null);
@@ -94,10 +94,10 @@ export default function CheckoutStep1() {
   }, []));
 
   useEffect(() => {
-    if (loading || error) return;
+    if (!focused || loading || error) return;
     if (!selectedAddressType && currentAddress) setSelectedAddressType(currentAddress._id);
     if (saved && !matchesAddress(saved, currentAddress)) resetDelivery();
-  }, [loading, error, selectedAddressType, currentAddress, saved, resetDelivery]);
+  }, [focused, loading, error, selectedAddressType, currentAddress, saved, resetDelivery]);
 
   const selectAddress = id => {
     if (id === selectedAddressType) return;

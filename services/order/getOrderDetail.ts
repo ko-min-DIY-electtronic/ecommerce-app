@@ -77,7 +77,6 @@ export const getOrderDetail = async (
       data: response.data.data || response.data,
     };
   } catch (error: any) {
-    console.error('Error fetching order detail:', error);
 
     // Handle 401 specifically
     if (error.response?.status === 401) {

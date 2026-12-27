@@ -1,232 +1,143 @@
-import React, { useEffect } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  Pressable,
-  BackHandler,
-  ActivityIndicator,
+  Alert, AppState, View, Text, StyleSheet, Pressable, BackHandler, ActivityIndicator,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { useRouter, useLocalSearchParams, Stack } from 'expo-router';
+import { useRouter, useFocusEffect, Stack } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import colors from '../constants/colors';
 import { useCartStore } from '../store/cartStore';
 import { finishOrder, useCheckoutStore } from '../store/checkoutStore';
 import { getOrderDetail } from '../services/order/getOrderDetail';
-import { useState, useRef } from 'react';
+import { submission } from '../services/order/checkoutFlow';
+import { pollPayment } from '../utils/paymentStatus.mjs';
 
-/**
- * Payment Result Screen
- * Handles deep links from payment gateways (e.g., komin-diy://payment_result)
- */
+const labels = {
+  pending: 'အော်ဒါ အတည်ပြုချက် စောင့်နေဆဲဖြစ်သည်',
+  unknown: 'အော်ဒါ အခြေအနေ အတည်မပြုနိုင်သေးပါ',
+  cancelled: 'အော်ဒါ ပယ်ဖျက်ပြီးပါပြီ',
+  failed: 'ငွေချေမှု မအောင်မြင်ပါ',
+  missing: 'စစ်ဆေးရန် အော်ဒါ မတွေ့ပါ',
+};
+
 export default function PaymentResult() {
   const router = useRouter();
-  // const { status, message } = useLocalSearchParams();
-  const { checkoutData } = useCheckoutStore();
-  const { orderResponse } = checkoutData;
-
-  const [loading, setLoading] = useState(true);
-  const [currentStatus, setCurrentStatus] = useState('pending');
-  const [currentMessage, setCurrentMessage] = useState('');
-
-  const isNavigating = useRef(false);
   const session = useRef(useCartStore.getState().session).current;
-  const active = useRef(false);
-  const retryTimer = useRef(null);
-  const isCurrent = () => active.current && session === useCartStore.getState().session
-    && displayOrderId === useCheckoutStore.getState().checkoutData.orderResponse?.orderId;
+  const owner = useRef(useCartStore.getState().owner).current;
+  const { orderResponse, attempt } = useCheckoutStore(state => state.checkoutData);
+  const orderId = orderResponse?.orderId;
+  const [status, setStatus] = useState('pending');
+  const [checking, setChecking] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const home = useCallback(() => router.replace('/(tabs)'), [router]);
 
-  const checkStatus = async (retryCount = 0) => {
-    if (isNavigating.current || !isCurrent()) return;
-    try {
-      if (retryCount === 0) setLoading(true);
-
-      const response = await getOrderDetail(displayOrderId);
-
-      if (!isCurrent()) return;
-      if (response.success) {
-        const orderStatus = response.data.status;
-        if (orderStatus === 'confirm' || orderStatus === 'confirmed') {
-          if (!finishOrder(displayOrderId, session)) return;
-          isNavigating.current = true;
-          // If confirmed, navigate to order success page
-          router.replace('/order-success');
-          return;
-        }
-
-        // Otherwise update display status
-        setCurrentStatus(orderStatus);
-
-        // If it's still pending and we haven't reached max retries, poll again
-        if (orderStatus === 'pending') {
-          if (retryCount < 20) {
-            retryTimer.current = setTimeout(() => checkStatus(retryCount + 1), 3000);
-            return;
-          } else {
-            setCurrentStatus('failed');
-            setCurrentMessage(
-              'ငွေပေးချေမှု အတည်ပြုချက် မရရှိသေးပါ။ ခဏစောင့်ဆိုင်းပြီး အော်ဒါမှတ်တမ်းတွင် ပြန်လည်စစ်ဆေးပေးပါ။',
-            );
-          }
-        }
-      }
-    } catch (err) {
-      // console.error('Error checking order status:', err);
-      if (!isCurrent()) return;
-      // Only show error on final fail or critical error
-      if (retryCount >= 20) {
-        // console.log('fail');
-        setCurrentStatus('failed');
-        setCurrentMessage(err.message || 'Error checking payment status');
-      } else {
-        retryTimer.current = setTimeout(() => checkStatus(retryCount + 1), 3000);
-        return;
-      }
-    } finally {
-      if (isCurrent() && !isNavigating.current) {
-        // Small delay before setting loading to false if we are not polling
-        setLoading(false);
-        // console.log('loading false');
-      }
-    }
-  };
-
-  // Use values from store as requested (since the deep link is only the base URL)
-  const displayOrderId = orderResponse?.orderId;
-  const displayAmount = orderResponse?.totalAmount;
-
-  useEffect(() => {
-    // Prevent hardware back button on Android to ensure user uses our navigation
-    const backHandler = BackHandler.addEventListener(
-      'hardwareBackPress',
-      () => {
-        handleNavigateHome();
-        return true;
-      },
-    );
-
-    // Log for debugging
-    // console.log('--- Deep Link Received ---');
-    // console.log('Order ID:', displayOrderId);
-
-    active.current = true;
-    if (displayOrderId) checkStatus();
-    else setLoading(false);
-
-    return () => {
-      active.current = false;
-      clearTimeout(retryTimer.current);
-      backHandler.remove();
+  // The redirect carries no proof of payment. Only check this account's saved order.
+  useFocusEffect(useCallback(() => {
+    let stop;
+    const current = () => {
+      const draft = useCheckoutStore.getState().checkoutData;
+      return owner && session === useCartStore.getState().session &&
+        owner === useCartStore.getState().owner && draft.attempt === attempt &&
+        draft.orderResponse?.orderId === orderId;
     };
-  }, []);
+    const resume = state => {
+      stop?.();
+      stop = undefined;
+      if (state !== 'active' || !current() || !orderId) return;
+      setChecking(true);
+      stop = pollPayment({
+        reference: { owner, session, orderId, method: attempt?.method },
+        current,
+        fetch: getOrderDetail,
+        report: (value, again) => {
+          if (value === 'confirmed' && finishOrder(orderId, session)) {
+            router.replace('/order-success');
+            return;
+          }
+          setStatus(value === 'confirmed' ? 'unknown' : value);
+          setChecking(again);
+          if (value === 'cancelled') useCheckoutStore.getState().discardAttempt();
+        },
+      });
+    };
+    resume(AppState.currentState ?? 'active');
+    const app = AppState.addEventListener('change', resume);
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      home();
+      return true;
+    });
+    return () => {
+      stop?.();
+      app.remove();
+      back.remove();
+    };
+  }, [owner, session, orderId, attempt, retry, router, home]));
 
-  const handleNavigateHome = () => {
-    // Replace to prevent going back to this screen
-    router.replace('/(tabs)');
+  const unknownAttempt = !orderId && Boolean(attempt);
+  const confirmMissing = () => {
+    Alert.alert('ဆိုင်နဲ့ စစ်ဆေးပြီးပြီလား။',
+      'အော်ဒါ မဝင်ကြောင်း ဆိုင်မှ အတည်ပြုပြီးမှသာ ဆက်လုပ်ပါ။ ထပ်တင်ပါက အော်ဒါနှစ်ခါ ဝင်နိုင်ပါသည်။',
+      [
+        { text: 'မလုပ်တော့ပါ', style: 'cancel' },
+        { text: 'အော်ဒါ မဝင်ကြောင်း စစ်ပြီးပါပြီ', onPress: () => {
+          const draft = useCheckoutStore.getState().checkoutData;
+          if (submission.isBusy() || !owner || session !== useCartStore.getState().session ||
+              draft.attempt !== attempt || draft.orderResponse) return;
+          useCheckoutStore.getState().discardAttempt();
+          router.replace('/(tabs)/cart');
+        } },
+      ]);
   };
 
-  const getStatusConfig = () => {
-    switch (currentStatus) {
-      case 'failed':
-      case 'cancelled':
-        return {
-          icon: 'close-circle',
-          color: colors.error.main,
-          title: 'ငွေပေးချေမှု မအောင်မြင်ပါ',
-          subtitle:
-            currentMessage || 'တစ်ခုခု မှားယွင်းနေပါသည်။ ထပ်မံကြိုးစားကြည့်ပါ။',
-          bgLight: colors.error.light,
-        };
-      case 'pending':
-        return {
-          icon: 'time',
-          color: colors.warning.main,
-          title: 'ငွေပေးချေမှု စောင့်ဆိုင်းနေဆဲဖြစ်သည်',
-          subtitle: 'သင်၏ ငွေပေးချေမှုကို စစ်ဆေးနေပါသည်။',
-          bgLight: colors.warning.light,
-        };
-      default:
-        return {
-          icon: 'information-circle',
-          color: colors.info.main,
-          title: 'ငွေပေးချေမှု အခြေအနေ',
-          subtitle: 'ငွေပေးချေမှု အချက်အလက်များကို ပြန်လည်စစ်ဆေးနေပါသည်။',
-          bgLight: colors.info.light,
-        };
-    }
-  };
-
-  const config = getStatusConfig();
-
+  const display = orderId || status === 'cancelled' ? status : unknownAttempt ? 'unknown' : 'missing';
+  const failed = display === 'failed' || display === 'cancelled';
+  const color = failed ? colors.error.main : colors.warning.main;
   return (
     <SafeAreaView style={styles.container}>
       <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
-
       <View style={styles.content}>
-        {/* Status Icon */}
-        <View
-          style={[styles.iconContainer, { backgroundColor: config.bgLight }]}
-        >
-          {loading ? (
-            <ActivityIndicator size="large" color={config.color} />
+        <View style={[styles.iconContainer, { backgroundColor: failed ? colors.error.light : colors.warning.light }]}>
+          {checking && orderId ? (
+            <ActivityIndicator size="large" color={color} />
           ) : (
-            <Ionicons name={config.icon} size={80} color={config.color} />
+            <Ionicons name={failed ? 'close-circle' : 'time'} size={80} color={color} />
           )}
         </View>
-
-        {/* Status Text */}
-        <Text style={[styles.title, { color: config.color }]}>
-          {config.title}
+        <Text style={[styles.title, { color }]}>{labels[display]}</Text>
+        <Text style={styles.subtitle}>
+          {unknownAttempt
+            ? 'အော်ဒါဝင်မဝင် အတည်မပြုနိုင်သေးပါ။ ထပ်မတင်မီ ဆိုင်နဲ့ စစ်ဆေးပေးပါ။'
+            : orderId
+              ? checking ? 'အော်ဒါကို ပြန်စစ်နေပါသည်။' : 'ထပ်မတင်ဘဲ အခြေအနေ ပြန်စစ်ပါ။ လိုအပ်ပါက ဆိုင်ကို ဆက်သွယ်ပါ။'
+              : ''}
         </Text>
-        <Text style={styles.subtitle}>{config.subtitle}</Text>
-
-        {/* Transaction Details Card */}
-        {(displayOrderId || displayAmount) && (
+        {orderId && (
           <View style={styles.detailsCard}>
-            {displayOrderId && (
-              <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Order ID</Text>
-                <Text style={styles.detailValue}>{displayOrderId}</Text>
-              </View>
-            )}
-            {displayAmount && (
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>Order ID</Text>
+              <Text selectable style={styles.detailValue}>{orderId}</Text>
+            </View>
+            {Number.isFinite(orderResponse.totalAmount) && (
               <View style={styles.detailRow}>
                 <Text style={styles.detailLabel}>ပမာဏ</Text>
-                <Text style={styles.detailValue}>
-                  {parseFloat(displayAmount.toString()).toLocaleString()} MMK
-                </Text>
+                <Text style={styles.detailValue}>{orderResponse.totalAmount.toLocaleString()} MMK</Text>
               </View>
             )}
           </View>
         )}
       </View>
-
-      {/* Action Buttons */}
       <View style={styles.footer}>
-        {currentStatus !== 'pending' && (
-          <Pressable
-            style={({ pressed }) => [
-              styles.primaryButton,
-              { opacity: pressed ? 0.8 : 1 },
-            ]}
-            onPress={handleNavigateHome}
-          >
-            <Text style={styles.primaryButtonText}>
-              ပင်မစာမျက်နှာသို့ သွားမည်
-            </Text>
+        <Pressable style={styles.primaryButton} onPress={home}>
+          <Text style={styles.primaryButtonText}>ပင်မစာမျက်နှာသို့ သွားမည်</Text>
+        </Pressable>
+        {orderId && !checking && (
+          <Pressable style={styles.secondaryButton} onPress={() => setRetry(value => value + 1)}>
+            <Text style={styles.secondaryButtonText}>အခြေအနေပြန်စစ်မယ်</Text>
           </Pressable>
         )}
-
-        {(currentStatus === 'failed' || currentStatus === 'cancelled') && (
-          <Pressable
-            style={({ pressed }) => [
-              styles.secondaryButton,
-              { opacity: pressed ? 0.8 : 1 },
-            ]}
-            onPress={() => router.back()}
-          >
-            <Text style={styles.secondaryButtonText}>ထပ်မံကြိုးစားမည်</Text>
+        {unknownAttempt && (
+          <Pressable style={styles.secondaryButton} onPress={confirmMissing}>
+            <Text style={styles.secondaryButtonText}>ဆိုင်နဲ့ စစ်ဆေးပြီးပါပြီ</Text>
           </Pressable>
         )}
       </View>

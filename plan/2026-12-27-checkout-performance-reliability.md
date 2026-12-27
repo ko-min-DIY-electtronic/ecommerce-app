@@ -52,3 +52,22 @@ after switching to B neither replaced B nor caused a second navigation.
 - At 550 ms after first layout, old screens rendered 100 rows each, new screens
   rendered 25 and 26. Both reached the last row when scrolled. Test total 113,500.
   Emulator timings are indicative. They do not measure end-to-end checkout time.
+
+### 6.3 verification
+
+- 41/41 Node tests, TypeScript, JSX and diff checks passed. Tests cover ten
+  simultaneous submissions, invalid drafts and rates, storage failure, timeout
+  across restart and logout, account changes, polling limits, duplicate
+  callbacks and preserving newer cart edits.
+- Expo Go 54 on the disposable Pixel 4 emulator with real AsyncStorage and
+  instrumented Cart and Step 1–4 screens. The harness called screen handlers,
+  substituted router, auth, network and browser, and skipped the terms screen.
+  Both COD and KBZPay fixtures reached the success route and cleared the
+  original cart. Ten taps sent one POST per case, 6,500 MMK each. COD used
+  one detail read. KBZPay used a mock redirect and pending then PAY_SUCCESS.
+- Expo Doctor passed 18/18 on retry and again after final changes. The first
+  React Native Directory response was unavailable. Android export succeeded.
+- No physical phone, live order, bank or deployed API test. Confirm the live
+  detail endpoint includes kbz_trade_status for paid KBZPay orders before
+  release. Missing evidence leaves the payment unverified. If POST loses its
+  ID, manual confirmation with the shop is required before another submission.

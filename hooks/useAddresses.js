@@ -12,6 +12,7 @@ export function useAddresses() {
   const options = addressQuery(owner, session, getUserAddresses);
   const query = useQuery({ ...options, enabled: focused && Boolean(owner) });
   return {
+    focused,
     addresses: query.data ?? [],
     loading: Boolean(owner) && (query.isPending || query.isFetching),
     error: query.isError || !owner ? 'လိပ်စာများ မရရှိပါ။' : null,

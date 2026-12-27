@@ -1,7 +1,6 @@
 import api from '../api';
 
 export interface CreateOrderRequest {
-  userId: string;
   products: Array<{
     stockId: string;
     quantity: number;
@@ -10,6 +9,17 @@ export interface CreateOrderRequest {
   deliveryZone: string;
   platform: string;
   paymentMethod: string;
+  delivery: {
+    totalWeight: number;
+    calculatedDeliveryFee: number;
+    baseDeliveryFee: number;
+    additionalWeightCharge: number;
+  };
+  subTotal: number;
+  tax: number;
+  discount: number;
+  finalAmount: number;
+  paidAmount: number;
 }
 
 export interface OrderProduct {
@@ -38,7 +48,9 @@ export interface CreateOrderResponse {
   data: {
     orderId: string;
     status: string;
-    totalAmount: number;
+    totalAmount?: number;
+    finalAmount?: number;
+    kpay?: Record<string, string> | null;
     delivery: DeliveryInfo;
     products: OrderProduct[];
     address: string;
@@ -48,11 +60,6 @@ export interface CreateOrderResponse {
 export const createOrder = async (
   orderData: CreateOrderRequest
 ): Promise<CreateOrderResponse> => {
-  try {
-    const response = await api.post('/api/v1/order', orderData);
-    return response.data;
-  } catch (error) {
-    console.error('Error creating order:', error);
-    throw error;
-  }
+  const response = await api.post('/api/v1/order', orderData);
+  return response.data;
 };

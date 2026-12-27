@@ -1,3 +1,4 @@
+import { hasPendingOrder } from '../../store/checkoutStore';
 import React, { useState } from 'react';
 import {
   View,
@@ -68,8 +69,7 @@ export default function LoginScreen() {
           loginToken,
         );
 
-        // Navigate directly to home page without showing success alert
-        router.replace('/(tabs)');
+        router.replace(hasPendingOrder() ? '/payment_result' : '/(tabs)');
       } else {
         Toast.show({
           type: 'error',

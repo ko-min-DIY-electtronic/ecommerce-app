@@ -12,7 +12,7 @@ import colors from '../../constants/colors';
 
 const { width } = Dimensions.get('window');
 
-const DeliveryZoneErrorModal = ({ visible, onClose, message }) => {
+const DeliveryZoneErrorModal = ({ visible, onClose, message, title }) => {
   return (
     <Modal
       animationType="fade"
@@ -30,7 +30,7 @@ const DeliveryZoneErrorModal = ({ visible, onClose, message }) => {
             />
           </View>
 
-          <Text style={styles.title}>ပို့ဆောင်၍ မရသေးပါ</Text>
+          <Text style={styles.title}>{title || 'ပို့ဆောင်၍ မရသေးပါ'}</Text>
 
           <Text style={styles.message}>
             {message || 'လက်ရှိ ရွေးချယ်ထားသော မြို့နယ်သို့ ပို့ဆောင်၍မရသေးပါ။ ကျေးဇူးပြု၍ အခြားလိပ်စာတစ်ခု ထပ်မံရွေးချယ်ပေးပါ။'}

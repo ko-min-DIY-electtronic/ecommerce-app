@@ -1,3 +1,4 @@
+import { hasPendingOrder } from '../../store/checkoutStore';
 import {
   View,
   Text,
@@ -101,7 +102,7 @@ export default function Cart() {
           onPress={() => {
             if (isNavigating) return;
             setIsNavigating(true);
-            router.push('/terms-and-conditions');
+            router.push(hasPendingOrder() ? '/payment_result' : '/terms-and-conditions');
             setTimeout(() => setIsNavigating(false), 1000);
           }}
         >

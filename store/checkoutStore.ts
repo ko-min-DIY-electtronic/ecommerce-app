@@ -2,10 +2,6 @@ import { useCartStore } from './cartStore';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import {
-  createOrder as createOrderService,
-  CreateOrderResponse,
-} from '../services/order/createOrder';
 
 export interface ContactInfo {
   name: string;
@@ -97,6 +93,7 @@ export interface CheckoutData {
 
   // Step 4 Data
   orderRevision?: number;
+  attempt?: { startedAt: number; method: string };
   orderResponse: OrderResponse | null;
   isCompleted: boolean;
 }
@@ -120,8 +117,9 @@ interface CheckoutState {
   setPaymentDetails: (details: PaymentInfo['paymentDetails']) => void;
 
   // Step 4 Actions
-  createOrder: (orderData: any) => Promise<CreateOrderResponse>;
-  setOrderResponse: (orderResponse: OrderResponse, revision?: number) => void;
+  beginAttempt: (method: string, revision: number) => Promise<boolean>;
+  discardAttempt: () => void;
+  setOrderResponse: (orderResponse: OrderResponse, revision?: number) => Promise<boolean>;
   completeCheckout: () => void;
   clearCheckoutData: () => void;
 
@@ -143,6 +141,8 @@ const initialCheckoutData: CheckoutData = {
 // never hydrate a different account's draft, even on a direct payment link.
 let checkoutOwner: string | null = null;
 let checkoutSession = 0;
+let restored = false;
+let lastWrite: Promise<boolean> = Promise.resolve(false);
 const checkoutKey = (owner: string) => 'checkout-storage:' + owner;
 const checkoutStorage = createJSONStorage<Pick<CheckoutState, 'checkoutData'>>(() => AsyncStorage)!;
 
@@ -245,30 +245,34 @@ export const useCheckoutStore = create<CheckoutState>()(
         })),
 
       // Step 4 Actions
-      createOrder: async (orderData: any) => {
-        try {
-          const response = await createOrderService(orderData);
-          set((state) => ({
-            checkoutData: {
-              ...state.checkoutData,
-              orderResponse: response.data,
-            },
-          }));
-          return response;
-        } catch (error) {
-          console.error('Error creating order:', error);
-          throw error;
-        }
+      beginAttempt: async (method, revision) => {
+        const { checkoutData } = get();
+        if (!restored || !checkoutOwner || checkoutOwner !== useCartStore.getState().owner ||
+            checkoutData.attempt || checkoutData.orderResponse) return false;
+        const attempt = { method, startedAt: Date.now() };
+        set({ checkoutData: { ...checkoutData, attempt, orderRevision: revision } });
+        const saved = await lastWrite;
+        if (get().checkoutData.attempt !== attempt) return false;
+        if (!saved) get().discardAttempt();
+        return saved;
       },
 
-      setOrderResponse: (orderResponse: OrderResponse, orderRevision) =>
+      discardAttempt: () => set(({ checkoutData }) => ({
+        checkoutData: {
+          ...checkoutData, attempt: undefined, orderResponse: null, orderRevision: undefined,
+        },
+      })),
+
+      setOrderResponse: (orderResponse: OrderResponse, orderRevision) => {
         set((state) => ({
           checkoutData: {
             ...state.checkoutData,
             orderResponse,
             orderRevision,
           },
-        })),
+        }));
+        return lastWrite;
+      },
 
       completeCheckout: () =>
         set((state) => ({
@@ -323,7 +327,14 @@ export const useCheckoutStore = create<CheckoutState>()(
       storage: {
         ...checkoutStorage,
         setItem: (_key, value) => {
-          if (checkoutOwner) return checkoutStorage.setItem(checkoutKey(checkoutOwner), value);
+          // beginAttempt must observe the result of its own storage write before POST.
+          if (!checkoutOwner || !restored) return;
+          try {
+            const write = checkoutStorage.setItem(checkoutKey(checkoutOwner), value);
+            lastWrite = Promise.resolve(write).then(() => true, () => false);
+          } catch {
+            lastWrite = Promise.resolve(false);
+          }
         },
       },
     }
@@ -335,18 +346,20 @@ export const useCheckoutStore = create<CheckoutState>()(
 export async function switchCheckout(owner: string | null, legacySession = false) {
   const session = ++checkoutSession;
   const previousOwner = checkoutOwner;
-  const previousOrder = useCheckoutStore.getState().checkoutData.orderResponse;
+  const { orderResponse: previousOrder, attempt } = useCheckoutStore.getState().checkoutData;
+  const previousRestored = restored;
+  restored = false;
   checkoutOwner = null;
   useCheckoutStore.setState({ checkoutData: initialCheckoutData });
   try {
-    if (previousOwner && previousOwner !== owner) {
+    if (previousRestored && previousOwner && previousOwner !== owner) {
       // Drop the signed-out user's draft and retain only the pending order reference.
-      if (previousOrder?.orderId) {
-        const orderResponse = {
+      if (attempt || previousOrder?.orderId) {
+        const orderResponse = previousOrder && {
           orderId: previousOrder.orderId, totalAmount: previousOrder.totalAmount,
         } as OrderResponse;
         await checkoutStorage.setItem(checkoutKey(previousOwner), {
-          state: { checkoutData: { ...initialCheckoutData, orderResponse } }, version: 0,
+          state: { checkoutData: { ...initialCheckoutData, orderResponse, attempt } }, version: 0,
         });
       } else {
         await checkoutStorage.removeItem(checkoutKey(previousOwner));
@@ -366,6 +379,7 @@ export async function switchCheckout(owner: string | null, legacySession = false
     }
     if (session !== checkoutSession) return;
     checkoutOwner = owner;
+    restored = true;
     if (data && Array.isArray(data.orderItems)) {
       useCheckoutStore.setState({ checkoutData: data });
     }
@@ -389,11 +403,16 @@ export function finishOrder(orderId: string, session: number) {
       checkout.checkoutData.cartRevision !== orderRevision) {
     // A later checkout has already replaced the draft.
     useCheckoutStore.setState({
-      checkoutData: { ...checkout.checkoutData, orderResponse: null, orderRevision: undefined },
+      checkoutData: { ...checkout.checkoutData, attempt: undefined, orderResponse: null, orderRevision: undefined },
     });
     return true;
   }
   checkout.clearCheckoutData();
   checkout.completeCheckout();
   return true;
+}
+
+export function hasPendingOrder() {
+  const { orderResponse, attempt } = useCheckoutStore.getState().checkoutData;
+  return Boolean(orderResponse?.orderId || attempt);
 }

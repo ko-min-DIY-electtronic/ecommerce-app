@@ -1,3 +1,4 @@
+import { hasPendingOrder } from '../store/checkoutStore';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Redirect, router, usePathname } from 'expo-router';
 import { useAuthStore, initializeShopping } from '../store/authStore';
@@ -70,7 +71,7 @@ function NativeIndex() {
       }
 
       if (authResult.authenticated) {
-        router.replace('/(tabs)');
+        router.replace(hasPendingOrder() ? '/payment_result' : '/(tabs)');
       } else {
         router.replace('/auth/onboarding');
       }
