@@ -1,4 +1,5 @@
-import { View, Text, Image, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import RemoteImage from '../../components/RemoteImage';
 import { router } from 'expo-router';
 import colors from '../../constants/colors';
 
@@ -18,11 +19,7 @@ export default function ProductCard({ id, name, price, image, onPress, isDiscoun
     <View style={styles.productCard}>
       <TouchableOpacity style={styles.productCardContent} onPress={handlePress}>
         <View style={styles.productImageContainer}>
-          <Image
-            source={{ uri: image }}
-            style={styles.productImage}
-            resizeMode="cover"
-          />
+          <RemoteImage uri={image} style={styles.productImage} accessibilityLabel={name} />
           {/* {isDiscounted && discountPercentage > 0 && (
             <View style={styles.discountBadge}>
               <Text style={styles.discountText}>-{discountPercentage}%</Text>

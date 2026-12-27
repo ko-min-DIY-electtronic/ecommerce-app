@@ -1,7 +1,6 @@
 import {
   View,
   Text,
-  Image,
   StyleSheet,
   Pressable,
   ScrollView,
@@ -13,6 +12,7 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import RemoteImage from '../../components/RemoteImage';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useCartStore } from '../../store/cartStore';
@@ -82,7 +82,7 @@ export default function Cart() {
           {items.map((item) => (
             <View key={item.id} style={styles.cartItem}>
               {item.image ? (
-                <Image source={{ uri: item.image }} style={styles.itemImage} />
+                <RemoteImage uri={item.image} style={styles.itemImage} accessibilityLabel={item.name} />
               ) : (
                 <View style={[styles.itemImage, styles.placeholderImage]}>
                   <Ionicons name="image-outline" size={24} color="#CCCCCC" />

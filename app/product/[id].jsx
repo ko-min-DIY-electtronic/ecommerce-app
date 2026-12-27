@@ -3,7 +3,6 @@ import { useLocalSearchParams, router } from 'expo-router';
 import {
   View,
   Text,
-  Image,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
@@ -18,6 +17,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import PageHeader from '../components/PageHeader';
 import { useCartStore } from '../../store/cartStore';
+import RemoteImage from '../../components/RemoteImage';
 import handleGetProductById from '../../services/products/getProductById';
 import colors from '../../constants/colors';
 
@@ -181,18 +181,16 @@ export default function ProductDetail() {
           >
             {product.images && product.images.length > 0 ? (
               product.images.map((image, index) => (
-                <Image
+                <RemoteImage
                   key={index}
-                  source={{ uri: image.url }}
+                  uri={image?.url}
                   style={[styles.carouselImage, { width: screenWidth }]}
-                  resizeMode="contain"
+                  contentFit="contain"
                 />
               ))
             ) : (
-              <Image
-                source={require('../../assets/images/komin.jpg')}
+              <RemoteImage
                 style={[styles.carouselImage, { width: screenWidth }]}
-                resizeMode="cover"
               />
             )}
           </ScrollView>

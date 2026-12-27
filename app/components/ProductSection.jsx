@@ -16,7 +16,6 @@ import colors from '../../constants/colors';
 // --- Constants ---
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const DISPLAY_LIMIT = 50;
-const FALLBACK_IMAGE = 'https://pub-e2d317c977e5422bbf6be2feb6800a10.r2.dev/komin.jpg';
 
 // --- Main Component ---
 
@@ -108,7 +107,7 @@ export default function ProductSection({
                                 id={product._id}
                                 name={product.name}
                                 price={product.retailUnitPrice}
-                                image={product.images?.[0]?.url || FALLBACK_IMAGE}
+                                image={product.images?.[0]?.url}
                                 isDiscounted={product.isDiscounted}
                                 discountPercentage={product.discountPercentage}
                                 tags={product.tags}

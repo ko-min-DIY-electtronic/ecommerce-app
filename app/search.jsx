@@ -120,11 +120,7 @@ export default function Search() {
         id={item._id}
         name={item.name}
         price={item.retailUnitPrice}
-        image={
-          item.images && item.images.length > 0
-            ? item.images[0].url
-            : 'https://pub-e2d317c977e5422bbf6be2feb6800a10.r2.dev/komin.jpg'
-        }
+        image={item.images?.[0]?.url}
         isDiscounted={item.isDiscounted}
         discountPercentage={item.discountPercentage}
         tags={item.tags}

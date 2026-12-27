@@ -2,7 +2,6 @@ import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import {
   View,
   Text,
-  Image,
   Pressable,
   StyleSheet,
   ScrollView,
@@ -12,11 +11,11 @@ import {
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import handleGetBanners from '../../services/banners/getBanners';
+import RemoteImage from '../../components/RemoteImage';
 import colors from '../../constants/colors';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const BANNER_WIDTH = SCREEN_WIDTH;
-const FALLBACK_IMAGE = 'https://pub-e2d317c977e5422bbf6be2feb6800a10.r2.dev/komin.jpg';
 
 // --- Constants & Helper Data ---
 
@@ -24,7 +23,6 @@ const DUMMY_BANNER = {
   _id: 'dummy-banner',
   title: 'ကိုမင်း D.I.Y ပစ္စည်းများ',
   description: 'အကောင်းဆုံး ပစ္စည်းများကို ရှာဖွေဝယ်ယူပါ',
-  image: { url: FALLBACK_IMAGE },
 };
 
 // --- Helper Functions ---
@@ -33,7 +31,7 @@ const resolveBannerImage = (banner) => {
   if (banner.useStockImage && banner.stockIds?.[0]?.images?.[0]?.url) {
     return banner.stockIds[0].images[0].url;
   }
-  return banner.image?.url || FALLBACK_IMAGE;
+  return banner.image?.url;
 };
 
 // --- Sub-components ---
@@ -61,11 +59,7 @@ const BannerItem = ({ banner, index }) => {
       disabled={isDummy}
     >
       <View style={styles.promotionalBanner}>
-        <Image
-          source={{ uri: imageUrl }}
-          style={styles.backgroundImage}
-          resizeMode="cover"
-        />
+        <RemoteImage uri={imageUrl} style={styles.backgroundImage} />
         <View style={styles.overlay}>
           <View style={styles.bannerContent}>
             <View style={styles.bannerText}>

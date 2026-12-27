@@ -71,11 +71,7 @@ export default function SearchResults() {
         price={item.retailUnitPrice}
         isDiscounted={item.isDiscounted}
         discountPercentage={item.discountPercentage}
-        image={
-          item.images && item.images.length > 0
-            ? item.images[0].url
-            : 'https://pub-e2d317c977e5422bbf6be2feb6800a10.r2.dev/komin.jpg'
-        }
+        image={item.images?.[0]?.url}
         onPress={() => handleProductPress(item.productCode)}
       />
     </View>
