@@ -1,72 +1,22 @@
 import api from '../api';
 
-export interface GetDeliveryZoneResponse {
-  success: boolean;
-  message: string;
-  data: {
-    deliveryZone: string;
-    rates?: Partial<import('./getDeliveries').Delivery>;
-  };
-}
-
-export const getDeliveryZone = async (
-  city: string,
-  township: string,
-): Promise<GetDeliveryZoneResponse> => {
-  try {
-    const response = await api.get('/api/v1/delivery/matcher', {
-      params: {
-        city,
-        township,
-      },
-    });
-    // console.log("Delivery matcher API response status:", response.data.status || response.data.success);
-
-    // console.log('Delivery zone API response:', JSON.stringify(response.data, null, 2));
-
-    // Handle different possible response structures
-    const deliveryZone =
-      response.data?.data?.deliveryZone ||
-      response.data?.data?._id ||
-      response.data?.deliveryZone ||
-      response.data?._id ||
-      '';
-
-    // Handle inconsistent backend response (some use 'status', some use 'success')
-    const isSuccessful =
-      response.data.status === 'success' ||
-      response.data.success === true ||
-      (response.data.status === undefined &&
-        response.data.success === undefined &&
-        deliveryZone);
-
-    if (!deliveryZone || !isSuccessful) {
-      return {
-        success: false,
-        message: response.data.message || 'ပို့ဆောင်ရေး နယ်မြေ ရှာမတွေ့ပါ။',
-        data: {
-          deliveryZone: '',
-        },
-      };
-    }
-
-    return {
-      success: true,
-      message: response.data.message || 'Delivery zone retrieved successfully.',
-      data: {
-        deliveryZone,
-      },
-    };
-  } catch (error: any) {
-    return {
-      success: false,
-      message:
-        error.response?.data?.message ||
-        error.message ||
-        'Failed to fetch delivery zone',
-      data: {
-        deliveryZone: '',
-      },
-    };
+export async function getDeliveryZone(city: string, township: string) {
+  const policy = (await api.get('/api/v1/checkout/policy')).data;
+  const { mode, policyVersion } = policy?.data ?? {};
+  if (!policy?.success || !((mode === 'legacy' && policyVersion === 1) ||
+      (mode === 'pay_to_courier' && policyVersion === 2))) {
+    throw new Error('Checkout policy unavailable');
   }
-};
+  try {
+    const { data } = await api.get('/api/v1/delivery/matcher', { params: { city, township } });
+    const rates = data?.data;
+    const deliveryZone = rates?._id ?? rates?.deliveryZone ?? data?.deliveryZone;
+    if (!(data?.status === 'success' || data?.success === true) || !deliveryZone) {
+      throw new Error('Invalid delivery response');
+    }
+    return { success: true, data: { deliveryZone, rates, policyVersion } };
+  } catch (error: any) {
+    if (error.response?.status === 404) throw new Error('Zone unavailable');
+    throw error;
+  }
+}

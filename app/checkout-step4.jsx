@@ -1,3 +1,4 @@
+import CourierNotice from '../components/CourierNotice';
 import { useCartStore } from '../store/cartStore';
 import React, { useCallback, useRef, useState } from 'react';
 import {
@@ -7,7 +8,7 @@ import {
   Pressable,
   FlatList,
   Image,
-  Alert,
+  Alert, Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -81,8 +82,17 @@ export default function CheckoutStep4() {
           }
         }, 1000);
       }
+    } else if (result.kind === 'update') {
+      useCheckoutStore.getState().resetDelivery();
+      Alert.alert('App ကို Update လုပ်ပါ', 'အော်ဒါအသစ်တင်ရန် App ကို Update လုပ်ပေးပါ။ Cart ထဲက ပစ္စည်းတွေကို သိမ်းထားပါတယ်။', [
+        { text: 'နောက်မှ', style: 'cancel' },
+        { text: 'Play Store သို့ သွားရန်', onPress: () => Linking.openURL(
+          'https://play.google.com/store/apps/details?id=com.diykomin.store'
+        ).catch(() => Alert.alert('Play Store ကို ဖွင့်မရပါ။')) },
+      ]);
+      router.replace('/(tabs)/cart');
     } else if (result.kind === 'review' || result.kind === 'rejected') {
-      setModalMessage('အော်ဒါ မတင်ရသေးပါ။ ပစ္စည်း၊ လိပ်စာနဲ့ ပို့ခကို ပြန်စစ်ပါ။');
+      setModalMessage('အော်ဒါ မတင်ရသေးပါ။ ပစ္စည်း၊ လိပ်စာနဲ့ ပေးချေရမယ့်ငွေကို ပြန်စစ်ပါ။');
       setShowErrorModal(true);
     } else if (result.kind === 'method') {
       Alert.alert('အသိပေးချက်', 'ငွေချေနည်း ပြန်ရွေးပါ။');
@@ -192,36 +202,37 @@ export default function CheckoutStep4() {
               <Text style={styles.sectionTitle}>အော်ဒါ အကျဉ်းချုပ်</Text>
 
               <View style={styles.summaryContainer}>
-                <View style={styles.summaryRow}>
-                  <Text style={styles.summaryLabel}>စုစုပေါင်း</Text>
-                  <Text style={styles.summaryValue}>
-                    MMK {orderSummary?.subtotal?.toLocaleString()}
-                  </Text>
-                </View>
-
-                <View style={styles.summaryRow}>
-                  <Text style={styles.summaryLabel}>ပို့ဆောင်ခ</Text>
-                  <Text style={styles.summaryValue}>
-                    MMK {orderSummary?.shippingFee?.toLocaleString()}
-                  </Text>
-                </View>
-
-                {orderSummary?.totalWeight > 2 && (
+                {addressInfo?.policyVersion === 2 ? <CourierNotice /> : (<>
                   <View style={styles.summaryRow}>
-                    <View style={styles.overweightRow}>
-                      <Text style={styles.summaryLabel}>ဝန်ပိုကြေး</Text>
-                      <Text style={styles.weightText}>
-                        {orderSummary?.totalWeight?.toFixed(2)} KG
-                      </Text>
-                    </View>
+                    <Text style={styles.summaryLabel}>စုစုပေါင်း</Text>
                     <Text style={styles.summaryValue}>
-                      MMK {orderSummary?.overweightCharge?.toLocaleString()}
+                      MMK {orderSummary?.subtotal?.toLocaleString()}
                     </Text>
                   </View>
-                )}
 
+                  <View style={styles.summaryRow}>
+                    <Text style={styles.summaryLabel}>ပို့ဆောင်ခ</Text>
+                    <Text style={styles.summaryValue}>
+                      MMK {orderSummary?.shippingFee?.toLocaleString()}
+                    </Text>
+                  </View>
+
+                  {orderSummary?.totalWeight > 2 && (
+                    <View style={styles.summaryRow}>
+                      <View style={styles.overweightRow}>
+                        <Text style={styles.summaryLabel}>ဝန်ပိုကြေး</Text>
+                        <Text style={styles.weightText}>
+                          {orderSummary?.totalWeight?.toFixed(2)} KG
+                        </Text>
+                      </View>
+                      <Text style={styles.summaryValue}>
+                        MMK {orderSummary?.overweightCharge?.toLocaleString()}
+                      </Text>
+                    </View>
+                  )}
+                </>)}
                 <View style={[styles.summaryRow, styles.grandTotalRow]}>
-                  <Text style={styles.grandTotalLabel}>စုစုပေါင်း</Text>
+                  <Text style={styles.grandTotalLabel}>{addressInfo?.policyVersion === 2 ? 'ပစ္စည်းဖိုး စုစုပေါင်း' : 'စုစုပေါင်း'}</Text>
                   <Text style={styles.grandTotalValue}>
                     MMK {orderSummary?.grandTotal?.toLocaleString()}
                   </Text>

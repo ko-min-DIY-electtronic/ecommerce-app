@@ -1,3 +1,4 @@
+import CourierNotice from '../components/CourierNotice';
 import React, { useCallback, useRef, useState } from 'react';
 import {
   View,
@@ -60,6 +61,7 @@ export default function CheckoutStep3() {
 
   const codEnabled = methods.includes('cash-on-delivery');
   const kpayEnabled = methods.includes('k-pay');
+  const draft = useCheckoutStore(state => state.checkoutData);
   const selectedPaymentType = selectedPaymentMethod === 'k-pay' ? 'kpay' : 'cash';
   const disabled = isNavigating || isLoadingCOD || !methods.includes(selectedPaymentMethod);
   const paymentMethods = [
@@ -224,6 +226,17 @@ export default function CheckoutStep3() {
             </View>
           )}
         </View>
+        {draft.addressInfo?.policyVersion === 2 && (
+          <>
+            {selectedPaymentMethod && (
+              <Text style={{ padding: 12, fontWeight: '600' }}>
+                {selectedPaymentMethod === 'k-pay' ? 'ယခုပေးရမည့် ပစ္စည်းဖိုး' : 'ပစ္စည်းရောက်မှ ပေးရမည့် ပစ္စည်းဖိုး'}
+                {' MMK '}{draft.orderSummary?.grandTotal?.toLocaleString()}
+              </Text>
+            )}
+            <CourierNotice />
+          </>
+        )}
       </ScrollView>
 
       {/* Bottom Action Buttons */}

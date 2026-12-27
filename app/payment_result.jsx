@@ -10,6 +10,8 @@ import { useCartStore } from '../store/cartStore';
 import { finishOrder, useCheckoutStore } from '../store/checkoutStore';
 import { getOrderDetail } from '../services/order/getOrderDetail';
 import { submission } from '../services/order/checkoutFlow';
+import { getOrderAttempt } from '../services/order/createOrder';
+import { validAttemptResponse } from '../utils/checkoutSubmission.mjs';
 import { pollPayment } from '../utils/paymentStatus.mjs';
 
 const labels = {
@@ -43,7 +45,25 @@ export default function PaymentResult() {
     const resume = state => {
       stop?.();
       stop = undefined;
-      if (state !== 'active' || !current() || !orderId) return;
+      if (state !== 'active' || !current()) return;
+      if (!orderId) {
+        if (!attempt?.attemptId || submission.isBusy()) return;
+        let stopped = false;
+        stop = () => { stopped = true; };
+        setChecking(true);
+        getOrderAttempt(attempt.attemptId).then(response => {
+          if (stopped || !current() || !validAttemptResponse(response, attempt)) return;
+          const { orderId, status, finalAmount } = response.data;
+          const checkout = useCheckoutStore.getState();
+          return checkout.setOrderResponse({ orderId, status, totalAmount: finalAmount },
+            checkout.checkoutData.orderRevision);
+        }).catch(() => {
+          if (!stopped && current()) setStatus('unknown');
+        }).finally(() => {
+          if (!stopped && current()) setChecking(false);
+        });
+        return;
+      }
       setChecking(true);
       stop = pollPayment({
         reference: { owner, session, orderId, method: attempt?.method },
@@ -51,7 +71,7 @@ export default function PaymentResult() {
         fetch: getOrderDetail,
         report: (value, again) => {
           if (value === 'confirmed' && finishOrder(orderId, session)) {
-            router.replace('/order-success');
+            router.replace(attempt?.attemptId ? '/order-success?courier=1' : '/order-success');
             return;
           }
           setStatus(value === 'confirmed' ? 'unknown' : value);
@@ -97,7 +117,7 @@ export default function PaymentResult() {
       <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
       <View style={styles.content}>
         <View style={[styles.iconContainer, { backgroundColor: failed ? colors.error.light : colors.warning.light }]}>
-          {checking && orderId ? (
+          {checking ? (
             <ActivityIndicator size="large" color={color} />
           ) : (
             <Ionicons name={failed ? 'close-circle' : 'time'} size={80} color={color} />
@@ -130,12 +150,12 @@ export default function PaymentResult() {
         <Pressable style={styles.primaryButton} onPress={home}>
           <Text style={styles.primaryButtonText}>ပင်မစာမျက်နှာသို့ သွားမည်</Text>
         </Pressable>
-        {orderId && !checking && (
+        {(orderId || attempt?.attemptId) && !checking && (
           <Pressable style={styles.secondaryButton} onPress={() => setRetry(value => value + 1)}>
             <Text style={styles.secondaryButtonText}>အခြေအနေပြန်စစ်မယ်</Text>
           </Pressable>
         )}
-        {unknownAttempt && (
+        {unknownAttempt && !checking && (
           <Pressable style={styles.secondaryButton} onPress={confirmMissing}>
             <Text style={styles.secondaryButtonText}>ဆိုင်နဲ့ စစ်ဆေးပြီးပါပြီ</Text>
           </Pressable>

@@ -13,6 +13,8 @@ export function paymentStatus(response, { owner, orderId, method }) {
   if (!['confirm', 'confirmed', 'on-delivery', 'success'].includes(order.status)) return 'unknown';
   // A manual order status change alone is not a KBZPay receipt.
   if (order.paymentMethod === KPAY && order.kbz_trade_status !== 'PAY_SUCCESS') return 'unknown';
+  if (order.deliveryPaymentType === 'pay_to_courier' && order.paymentMethod === KPAY &&
+      (!(order.finalAmount > 0) || order.paidAmount !== order.finalAmount)) return 'unknown';
   return 'confirmed';
 }
 

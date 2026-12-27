@@ -23,7 +23,7 @@ export async function refreshDelivery(owner, info) {
     ]);
     const address = addresses.find(row => row._id === info.addressId);
     if (!matchesAddress(info, address) ||
-        ['deliveryZone', 'deliveryFee', 'additionalWeightCharge'].some(key => info[key] !== delivery[key])) return null;
+        ['deliveryZone', 'policyVersion', 'deliveryFee', 'additionalWeightCharge'].some(key => info[key] !== delivery[key])) return null;
     return { ...info, ...delivery };
   } catch {
     return null;

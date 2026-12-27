@@ -35,6 +35,11 @@ export async function resolveDelivery(address, match, list) {
   if (row && (!available(row) || (row._id && row._id !== zone))) {
     throw new Error('Zone mismatch');
   }
+  if (response.data.policyVersion === 2) {
+    if (row?.reachable !== true || row._id !== zone || row.city !== address.city.trim() ||
+        row.township !== address.township.trim()) throw new Error('Zone unavailable');
+    return { deliveryZone: zone, policyVersion: 2, checkedAt: Date.now() };
+  }
   if (row?.deliveryFee == null || row?.additionalWeightCharge == null) {
     const fallback = await list();
     row = fallback?.status === 'success' && fallback.data?.find(item => item?._id === zone);
@@ -44,6 +49,7 @@ export async function resolveDelivery(address, match, list) {
   }
   return {
     deliveryZone: zone,
+    ...(response.data.policyVersion === 1 && { policyVersion: 1 }),
     deliveryFee: row.deliveryFee,
     additionalWeightCharge: row.additionalWeightCharge,
     checkedAt: Date.now(),

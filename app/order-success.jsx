@@ -1,12 +1,14 @@
+import CourierNotice from '../components/CourierNotice';
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter, Stack } from 'expo-router';
+import { useRouter, useLocalSearchParams, Stack } from 'expo-router';
 import { useCheckoutStore } from '../store/checkoutStore';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import colors from '../constants/colors';
 
 export default function OrderSuccess() {
+  const { courier } = useLocalSearchParams();
   const router = useRouter();
   // Success is a display route. A stale link must never clear a newer cart.
   const orderResponse = useCheckoutStore(state => state.checkoutData.orderResponse);
@@ -28,7 +30,7 @@ export default function OrderSuccess() {
         {/* Main Title */}
         <Text style={styles.mainTitle}>အော်ဒါ လက်ခံရရှိပါတယ်</Text>
 
-        {/* Confirmation Message */}
+        {courier === '1' && <CourierNotice />}
         <View style={styles.messageContainer}>
           <Text style={styles.messageText}>
             မှာယူထားတဲ့ ပစ္စည်းတွေကို Royal Express Delivery ဖြင့်

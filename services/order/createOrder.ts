@@ -1,6 +1,6 @@
 import api from '../api';
 
-export interface CreateOrderRequest {
+interface LegacyOrderRequest {
   products: Array<{
     stockId: string;
     quantity: number;
@@ -12,8 +12,8 @@ export interface CreateOrderRequest {
   delivery: {
     totalWeight: number;
     calculatedDeliveryFee: number;
-    baseDeliveryFee: number;
-    additionalWeightCharge: number;
+    baseDeliveryFee: number | null;
+    additionalWeightCharge: number | null;
   };
   subTotal: number;
   tax: number;
@@ -21,6 +21,14 @@ export interface CreateOrderRequest {
   finalAmount: number;
   paidAmount: number;
 }
+
+export type CreateOrderRequest = LegacyOrderRequest |
+  (Pick<LegacyOrderRequest, 'products' | 'address' | 'deliveryZone' | 'platform' | 'paymentMethod'> & {
+    policyVersion: 2;
+    expectedTotal: number;
+    addressId: string;
+    attemptId: string;
+  });
 
 export interface OrderProduct {
   stockId: string;
@@ -37,9 +45,9 @@ export interface DeliveryInfo {
   city: string;
   township: string;
   totalWeight: number;
-  deliveryFee: number;
-  baseDeliveryFee: number;
-  additionalWeightCharge: number;
+  deliveryFee: number | null;
+  baseDeliveryFee: number | null;
+  additionalWeightCharge: number | null;
 }
 
 export interface CreateOrderResponse {
@@ -48,6 +56,9 @@ export interface CreateOrderResponse {
   data: {
     orderId: string;
     status: string;
+    paymentMethod?: string;
+    policyVersion?: number;
+    deliveryPaymentType?: string;
     totalAmount?: number;
     finalAmount?: number;
     kpay?: Record<string, string> | null;
@@ -63,3 +74,7 @@ export const createOrder = async (
   const response = await api.post('/api/v1/order', orderData);
   return response.data;
 };
+
+export async function getOrderAttempt(id: string): Promise<CreateOrderResponse> {
+  return (await api.get('/api/v1/checkout/attempt/' + encodeURIComponent(id))).data;
+}

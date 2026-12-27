@@ -16,6 +16,7 @@ export interface AddressInfo {
   fullAddress: string;
   deliveryType: string;
   deliveryZone?: string;
+  policyVersion?: 1 | 2;
   deliveryFee?: number;
   additionalWeightCharge?: number;
   checkedAt?: number;
@@ -31,8 +32,8 @@ export interface OrderItem {
 
 export interface OrderSummary {
   subtotal: number;
-  shippingFee: number;
-  overweightCharge: number;
+  shippingFee?: number;
+  overweightCharge?: number;
   grandTotal: number;
   totalWeight: number;
 }
@@ -93,7 +94,7 @@ export interface CheckoutData {
 
   // Step 4 Data
   orderRevision?: number;
-  attempt?: { startedAt: number; method: string };
+  attempt?: { attemptId?: string; expectedTotal?: number; startedAt: number; method: string };
   orderResponse: OrderResponse | null;
   isCompleted: boolean;
 }
@@ -117,7 +118,7 @@ interface CheckoutState {
   setPaymentDetails: (details: PaymentInfo['paymentDetails']) => void;
 
   // Step 4 Actions
-  beginAttempt: (method: string, revision: number) => Promise<boolean>;
+  beginAttempt: (method: string, revision: number, attemptId?: string) => Promise<boolean>;
   discardAttempt: () => void;
   setOrderResponse: (orderResponse: OrderResponse, revision?: number) => Promise<boolean>;
   completeCheckout: () => void;
@@ -245,11 +246,13 @@ export const useCheckoutStore = create<CheckoutState>()(
         })),
 
       // Step 4 Actions
-      beginAttempt: async (method, revision) => {
+      beginAttempt: async (method, revision, attemptId) => {
         const { checkoutData } = get();
         if (!restored || !checkoutOwner || checkoutOwner !== useCartStore.getState().owner ||
             checkoutData.attempt || checkoutData.orderResponse) return false;
-        const attempt = { method, startedAt: Date.now() };
+        const attempt = { method, startedAt: Date.now(),
+          ...(attemptId && { attemptId, expectedTotal: checkoutData.orderSummary?.grandTotal }),
+        };
         set({ checkoutData: { ...checkoutData, attempt, orderRevision: revision } });
         const saved = await lastWrite;
         if (get().checkoutData.attempt !== attempt) return false;

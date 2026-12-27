@@ -132,11 +132,13 @@ export default function CheckoutStep1() {
         ...rates,
       });
       router.push('/checkout-step2');
-    } catch {
+    } catch (error) {
       if (!current()) return;
       inFlight.current = null;
       setIsNavigating(false);
-      setModalMessage('ပို့ခ မရရှိပါ။ လိပ်စာစစ်ပြီး ထပ်မံကြိုးစားပါ။');
+      setModalMessage(error?.message === 'Zone unavailable'
+        ? 'ဤလိပ်စာသို့ ပို့ဆောင်၍ မရပါ။ အခြားလိပ်စာ ရွေးပါ။'
+        : 'ပို့ဆောင်နိုင်မှု မစစ်နိုင်သေးပါ။ ထပ်မံကြိုးစားပါ။');
       setShowErrorModal(true);
     }
   };

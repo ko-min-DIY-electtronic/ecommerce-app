@@ -36,18 +36,35 @@ function validReview(cart, draft) {
 
 export function orderRequest({ addressInfo, paymentInfo, orderSummary, orderItems }) {
   const { subtotal, totalWeight, shippingFee, overweightCharge, grandTotal } = orderSummary;
-  return {
+  const common = {
     products: orderItems.map(item => ({ stockId: String(item.id), quantity: item.quantity })),
     address: addressInfo.fullAddress,
     deliveryZone: addressInfo.deliveryZone,
     platform: 'ecommerce',
     paymentMethod: paymentInfo.selectedMethod,
+  };
+  if (addressInfo.policyVersion === 2) {
+    return {
+      ...common, addressId: addressInfo.addressId, policyVersion: 2, expectedTotal: grandTotal,
+      attemptId: [Date.now(), Math.random(), Math.random()].map(n => n.toString(36).replace('.', '')).join('_'),
+    };
+  }
+  return {
+    ...common,
     delivery: {
       totalWeight, calculatedDeliveryFee: shippingFee + overweightCharge,
       baseDeliveryFee: shippingFee, additionalWeightCharge: overweightCharge,
     },
     subTotal: subtotal, tax: 0, discount: 0, finalAmount: grandTotal, paidAmount: grandTotal,
   };
+}
+
+export function validAttemptResponse(response, attempt) {
+  const order = response?.data;
+  return Boolean(response?.success && attempt?.attemptId && order?.policyVersion === 2 &&
+    order.deliveryPaymentType === 'pay_to_courier' && order.paymentMethod === attempt.method &&
+    Number.isFinite(attempt.expectedTotal) && order.finalAmount === attempt.expectedTotal &&
+    typeof order.orderId === 'string' && order.orderId.trim());
 }
 
 // One shared synchronous lock across every mount and both checkout routes.
@@ -73,19 +90,21 @@ export function createSubmission({ cart, checkout, options, rates, stock, post }
       const info = draft.addressInfo;
       const [available, delivery] = await Promise.all([
         options(owner),
-        !info.checkedAt || Date.now() - info.checkedAt >= 60000 || info.checkedAt > Date.now()
-          ? rates(info) : info,
+        rates(info).catch(error => {
+          if (error.message === 'Zone unavailable' || error.message === 'Zone mismatch') return {};
+          throw error;
+        }),
       ]);
       if (!current() || !active() || validation.signal?.aborted) return { kind: 'stale' };
       const address = available.addresses?.find(row => row._id === info.addressId);
       if (checkout().checkoutData !== draft || cart().revision !== revision ||
           !matchesAddress(info, address) ||
-          ['deliveryZone', 'deliveryFee', 'additionalWeightCharge'].some(key => info[key] !== delivery[key])) {
+          ['deliveryZone', 'policyVersion', 'deliveryFee', 'additionalWeightCharge'].some(key => info[key] !== delivery[key])) {
         return { kind: 'review' };
       }
       if (!available.methods.includes(method)) return { kind: 'method' };
       const payload = orderRequest(draft);
-      if (!await checkout().beginAttempt(method, revision)) return { kind: 'storage' };
+      if (!await checkout().beginAttempt(method, revision, payload.attemptId)) return { kind: 'storage' };
       if (!current()) return { kind: 'stale' };
       const marked = checkout().checkoutData;
       if (!active() || validation.signal?.aborted || cart().revision !== revision || marked.addressInfo !== info ||
@@ -101,12 +120,13 @@ export function createSubmission({ cart, checkout, options, rates, stock, post }
         // Only definitive validation rejections allow a fresh submission.
         if ([400, 422].includes(error?.response?.status) && !error.response.data?.data?.orderId) {
           checkout().discardAttempt();
-          return { kind: 'rejected' };
+          return { kind: error.response.data?.code === 'CHECKOUT_UPDATE_REQUIRED' ? 'update' : 'rejected' };
         }
         return { kind: 'unknown' };
       }
       if (!current() || checkout().checkoutData.attempt !== marked.attempt) return { kind: 'stale' };
       const order = response?.data;
+      if (payload.attemptId && !validAttemptResponse(response, marked.attempt)) return { kind: 'unknown' };
       if (!response?.success || typeof order?.orderId !== 'string' || !order.orderId.trim()) {
         return { kind: 'unknown' };
       }

@@ -1,3 +1,4 @@
+import CourierNotice from '../components/CourierNotice';
 import {
   View,
   Text,
@@ -77,39 +78,40 @@ export default function CheckoutStep2() {
               <Text style={styles.sectionTitle}>အော်ဒါ အကျဉ်းချုပ်</Text>
 
               {!canReview ? (
-                <Text>ပစ္စည်း၊ အလေးချိန်နှင့် ပို့ခကို အတည်မပြုနိုင်ပါ။ ပြန်သွားပြီး စစ်ဆေးပါ။</Text>
+                <Text>အော်ဒါအချက်အလက်များကို အတည်မပြုနိုင်ပါ။ ပြန်သွားပြီး စစ်ဆေးပါ။</Text>
               ) : (
                 <View style={styles.summaryContainer}>
-                  <View style={styles.summaryRow}>
-                    <Text style={styles.summaryLabel}>စုစုပေါင်း</Text>
-                    <Text style={styles.summaryValue}>
-                      MMK {subtotal.toLocaleString()}
-                    </Text>
-                  </View>
-
-                  <View style={styles.summaryRow}>
-                    <Text style={styles.summaryLabel}>ပို့ဆောင်ခ</Text>
-                    <Text style={styles.summaryValue}>
-                      MMK {shippingFee.toLocaleString()}
-                    </Text>
-                  </View>
-
-                  {totalWeight > 2 && (
+                  {address?.policyVersion === 2 ? <CourierNotice /> : (<>
                     <View style={styles.summaryRow}>
-                      <View style={styles.overweightRow}>
-                        <Text style={styles.summaryLabel}>ဝန်ပိုကြေး</Text>
-                        <Text style={styles.weightText}>
-                          {totalWeight.toFixed(1)} KG
-                        </Text>
-                      </View>
+                      <Text style={styles.summaryLabel}>စုစုပေါင်း</Text>
                       <Text style={styles.summaryValue}>
-                        MMK {overweightCharge.toLocaleString()}
+                        MMK {subtotal.toLocaleString()}
                       </Text>
                     </View>
-                  )}
 
+                    <View style={styles.summaryRow}>
+                      <Text style={styles.summaryLabel}>ပို့ဆောင်ခ</Text>
+                      <Text style={styles.summaryValue}>
+                        MMK {shippingFee.toLocaleString()}
+                      </Text>
+                    </View>
+
+                    {totalWeight > 2 && (
+                      <View style={styles.summaryRow}>
+                        <View style={styles.overweightRow}>
+                          <Text style={styles.summaryLabel}>ဝန်ပိုကြေး</Text>
+                          <Text style={styles.weightText}>
+                            {totalWeight.toFixed(1)} KG
+                          </Text>
+                        </View>
+                        <Text style={styles.summaryValue}>
+                          MMK {overweightCharge.toLocaleString()}
+                        </Text>
+                      </View>
+                    )}
+                  </>)}
                   <View style={[styles.summaryRow, styles.grandTotalRow]}>
-                    <Text style={styles.grandTotalLabel}>စုစုပေါင်း</Text>
+                    <Text style={styles.grandTotalLabel}>{address?.policyVersion === 2 ? 'ပစ္စည်းဖိုး စုစုပေါင်း' : 'စုစုပေါင်း'}</Text>
                     <Text style={styles.grandTotalValue}>
                       MMK {grandTotal.toLocaleString()}
                     </Text>
