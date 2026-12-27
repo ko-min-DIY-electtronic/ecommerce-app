@@ -28,6 +28,16 @@ test('only the last term activates after a full 300 ms pause', t => {
   assert.deepEqual(events.filter(Boolean), ['Arduino']);
 });
 
+test('pauses longer than 300 ms activate each intermediate term once', t => {
+  const { type, events, clock } = setup(t);
+  const terms = ['မ', 'မီး', 'မီးလုံး'];
+  for (const term of terms) {
+    type(term);
+    clock.tick(400);
+  }
+  assert.deepEqual(events.filter(Boolean), terms);
+});
+
 test('returning to an unfinished term restarts its delay, clear and unmount cancel', t => {
   const { type, events, clock, unmount } = setup(t);
   type('A');
