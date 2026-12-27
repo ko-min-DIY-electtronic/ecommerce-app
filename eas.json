@@ -14,7 +14,10 @@
     },
     "production": {
       "android": {
-        "autoIncrement": true
+        "buildType": "app-bundle",
+        "credentialsSource": "remote",
+        "distribution": "store",
+        "autoIncrement": false
       }
     }
   }

@@ -1,0 +1,44 @@
+# dependencies
+node_modules/
+
+# expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# native
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macos
+.DS_Store
+*.pem
+
+# local env files
+.env*.local
+
+# typescript
+*.tsbuildinfo
+
+# EAS regenerates Android from app.json. The local folder contains old Gradle artifacts only.
+/android
+
+# Keep local account data and signing material out of EAS uploads.
+/.env
+/.env.*
+/credentials.json
+/credentials/
+*.keystore

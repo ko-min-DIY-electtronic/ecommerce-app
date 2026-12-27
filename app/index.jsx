@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { router, usePathname } from 'expo-router';
+import { Redirect, router, usePathname } from 'expo-router';
 import { useAuthStore } from '../store/authStore';
 import { View } from 'react-native';
+import { storefrontOrigin } from '../utils/storefrontConfig';
 import SplashScreen from './components/SplashScreen';
 
 export default function Index() {
+  if (storefrontOrigin) return <Redirect href="/web-store" />;
+  return <NativeIndex />;
+}
+
+function NativeIndex() {
   const { isHydrated, initializeAuth } = useAuthStore();
   const pathname = usePathname();
   const hasNavigated = useRef(false);

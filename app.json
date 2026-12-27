@@ -1,16 +1,16 @@
 {
   "expo": {
     "name": "Komin-DIY Store",
-    "slug": "komin-diy-store",
-    "version": "1.0.0",
+    "slug": "KominDIY-Store",
+    "version": "1.0.1",
     "orientation": "portrait",
-    "icon": "./assets/images/komin.jpg",
+    "icon": "./assets/images/komin.png",
     "splash": {
       "image": "./assets/images/splash-native.png",
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
-    "scheme": "komin-diy",
+    "scheme": ["komin-diy", "komin-diy-store"],
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
@@ -58,14 +58,13 @@
         "origin": false
       },
       "eas": {
-        "projectId": "ab00058a-b8e6-4ff7-a3be-fad6a457fa64"
+        "projectId": "e50183cf-d5e0-41cc-b6eb-dbc80334493a"
       }
     },
     "android": {
-      "package": "com.komin.store",
-      "versionCode": 6,
+      "package": "com.diykomin.store",
+      "versionCode": 10,
       "softwareKeyboardLayoutMode": "pan",
-      "launchMode": "singleTask",
       "permissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.MODIFY_AUDIO_SETTINGS"
