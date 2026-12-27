@@ -26,7 +26,7 @@ export interface AddressInfo {
 }
 
 export interface OrderItem {
-  id: string;
+  id: string | number;
   name: string;
   quantity: number;
   weight: number;
@@ -110,6 +110,7 @@ interface CheckoutState {
   setAddressInfo: (addressInfo: AddressInfo) => void;
 
   // Step 2 Actions
+  setReview: (review: Pick<CheckoutData, 'orderItems' | 'orderSummary'>, revision: number) => void;
   setOrderItems: (items: OrderItem[]) => void;
   setOrderSummary: (summary: OrderSummary) => void;
 
@@ -174,6 +175,12 @@ export const useCheckoutStore = create<CheckoutState>()(
         })),
 
       // Step 2 Actions
+      setReview: (review, revision) =>
+        set(({ checkoutData }) => ({
+          checkoutData: {
+            ...checkoutData, ...review, cartRevision: revision, paymentInfo: null,
+          },
+        })),
       setOrderItems: (orderItems: OrderItem[]) =>
         set((state) => ({
           checkoutData: {

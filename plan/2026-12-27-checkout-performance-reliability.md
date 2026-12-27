@@ -39,3 +39,16 @@ Finish with Expo Doctor and Android export. Document results and limitations.
 22 baseline tests, 26/26 after edits. TypeScript, JSX and diff checks passed.
 React screen fixture verified two Next taps issued one lookup. A late A response
 after switching to B neither replaced B nor caused a second navigation.
+
+### 6.2 verification
+
+- 29/29 Node tests passed. TypeScript, JSX, diff checks and isolated React
+  fixtures passed for 0/1/100 items and unchanged rows during navigation/modal.
+- Pixel 4 Android emulator, Expo Go 54 no-dev. Same 100 local products and stores,
+  stubbed router/header/auth, first-row onLayout milliseconds after one warmup.
+  Alternating screen versions against 0e03791, no network or live order.
+  - Step 2 old 373/183/238/244/309, new 136/94/60/42/27. Median 244 to 60.
+  - Step 4 old 134/350/639/252/387, new 45/100/164/216/69. Median 350 to 100.
+- At 550 ms after first layout, old screens rendered 100 rows each, new screens
+  rendered 25 and 26. Both reached the last row when scrolled. Test total 113,500.
+  Emulator timings are indicative. They do not measure end-to-end checkout time.

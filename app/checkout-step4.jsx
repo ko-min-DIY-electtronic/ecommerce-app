@@ -1,11 +1,11 @@
 import { useCartStore } from '../store/cartStore';
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   Pressable,
-  ScrollView,
+  FlatList,
   Image,
   Alert,
 } from 'react-native';
@@ -17,18 +17,19 @@ import { useAuthStore } from '../store/authStore';
 import { createOrder } from '../services/order/createOrder';
 import colors from '../constants/colors';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import CheckoutItemRow, { checkoutItemKey } from '../components/CheckoutItemRow';
 import PageHeader from './components/PageHeader';
 import * as WebBrowser from 'expo-web-browser';
 import OrderLoadingModal from './components/OrderLoadingModal';
 import Toast from 'react-native-toast-message';
 import DeliveryZoneErrorModal from './components/DeliveryZoneErrorModal';
 
+const renderRow = ({ item }) => <CheckoutItemRow item={item} styles={styles} />;
+
 export default function CheckoutStep4() {
   const router = useRouter();
-  const { checkoutData } =
-    useCheckoutStore();
-  const { user } = useAuthStore();
-  const [userAddresses, setUserAddresses] = useState([]);
+  const checkoutData = useCheckoutStore(state => state.checkoutData);
+  const user = useAuthStore(state => state.user);
   const [isCreatingOrder, setIsCreatingOrder] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [modalMessage, setModalMessage] = useState('');
@@ -36,11 +37,8 @@ export default function CheckoutStep4() {
   const { contactInfo, addressInfo, orderItems, orderSummary, paymentInfo } =
     checkoutData;
 
-
   // Get selected payment method from checkout store or default to prepayment
   const selectedPaymentMethod = paymentInfo?.selectedMethod;
-
-
 
   const handleCreateOrder = async () => {
     const { session, owner } = useCartStore.getState();
@@ -86,11 +84,11 @@ export default function CheckoutStep4() {
         paymentMethod: paymentInfo.selectedMethod,
         delivery: {
           totalWeight: orderSummary.totalWeight,
-          calculatedDeliveryFee: orderSummary.totalWeight > 2 ? orderSummary.overweightCharge + orderSummary.shippingFee : orderSummary.shippingFee,
+          calculatedDeliveryFee: orderSummary.shippingFee + orderSummary.overweightCharge,
           baseDeliveryFee: orderSummary.shippingFee,
           additionalWeightCharge: orderSummary.overweightCharge,
         },
-        subTotal: orderSummary.totalWeight > 2 ? orderSummary.grandTotal - (orderSummary.shippingFee + orderSummary.overweightCharge) : orderSummary.grandTotal - orderSummary.shippingFee,
+        subTotal: orderSummary.subtotal,
         tax: 0,
         discount: 0,
         finalAmount: orderSummary.grandTotal,
@@ -167,189 +165,184 @@ export default function CheckoutStep4() {
         rightContent="စုစုပေါင်း အဆင့် ၄ ဆင့်"
       />
 
+      <FlatList
+        style={styles.content}
+        showsVerticalScrollIndicator={false}
+        data={orderItems}
+        renderItem={renderRow}
+        keyExtractor={checkoutItemKey}
+        initialNumToRender={8}
+        maxToRenderPerBatch={6}
+        windowSize={5}
+        ListHeaderComponent={
+          <>
 
+            <View style={styles.purchasedItemsSection}>
+              <View style={styles.sectionHeader}>
+                <View style={styles.sectionTitleContainer}>
+                  <Text style={styles.sectionTitle}>အော်ဒါ အကျဉ်းချုပ်</Text>
+                </View>
+                <View style={styles.stepBadge}>
+                  <Text style={styles.stepBadgeText}>အဆင့် နံပါတ် ၄</Text>
+                </View>
+              </View>
+            </View>
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+            {/* Contact & Address Summary */}
+            {(contactInfo || addressInfo) && (
+              <View style={styles.contactAddressSection}>
 
-        <View style={styles.purchasedItemsSection}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionTitleContainer}>
+                {contactInfo && (
+                  <View>
+                    <Text style={styles.subsectionTitle}>
+                      ဝယ်ယူသူ အချက်အလက်များ
+                    </Text>
+                    <View style={styles.contactCards}>
+                      <View style={styles.contactCard}>
+                        <View style={styles.contactCardHeader}>
+                          <MaterialCommunityIcons name="account-circle-outline" size={17} color="black" />
+                          <Text style={styles.contactLabel}>နာမည်</Text>
+                        </View>
+                        <Text style={styles.contactValue}>
+                          {user?.userName || 'Guest User'}
+                        </Text>
+                      </View>
+                      <View style={styles.contactCard}>
+                        <View style={styles.contactCardHeader}>
+                          <Ionicons name="call-outline" size={24} color="#666666" />
+                          <Text style={styles.contactLabel}>ဖုန်းနံပါတ်</Text>
+                        </View>
+                        <Text style={styles.contactValue}>
+                          {contactInfo.phoneNumber || 'Not provided'}
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+                )}
+
+                {addressInfo && (
+                  <View style={styles.exactAddressCard}>
+                    <View style={styles.contactCardHeader}>
+                      <Ionicons name="location-outline" size={17} color="black" />
+                      <Text style={styles.contactLabel}>
+                        ပို့ဆောင်ရန် လိပ်စာ အတိအကျ
+                      </Text>
+                    </View>
+
+                    <Text style={styles.contactValue}>
+                      {addressInfo.fullAddress || 'No address provided'}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            )}
+
+            {/* Purchased Items Section */}
+            <View style={styles.purchasedItemsSection}>
+              <Text style={styles.sectionTitle}>ဝယ်ယူထားသော ပစ္စည်းများ</Text>
+            </View>
+          </>
+        }
+        ListFooterComponent={
+          <View style={styles.listFooter}>
+            {/* Order Summary Section */}
+            <View style={styles.orderSummarySection}>
               <Text style={styles.sectionTitle}>အော်ဒါ အကျဉ်းချုပ်</Text>
-            </View>
-            <View style={styles.stepBadge}>
-              <Text style={styles.stepBadgeText}>အဆင့် နံပါတ် ၄</Text>
-            </View>
-          </View>
-        </View>
 
+              <View style={styles.summaryContainer}>
+                <View style={styles.summaryRow}>
+                  <Text style={styles.summaryLabel}>စုစုပေါင်း</Text>
+                  <Text style={styles.summaryValue}>
+                    MMK {orderSummary?.subtotal?.toLocaleString()}
+                  </Text>
+                </View>
 
-        {/* Contact & Address Summary */}
-        {(contactInfo || addressInfo) && (
-          <View style={styles.contactAddressSection}>
+                <View style={styles.summaryRow}>
+                  <Text style={styles.summaryLabel}>ပို့ဆောင်ခ</Text>
+                  <Text style={styles.summaryValue}>
+                    MMK {orderSummary?.shippingFee?.toLocaleString()}
+                  </Text>
+                </View>
 
-            {contactInfo && (
-              <View>
-                <Text style={styles.subsectionTitle}>
-                  ဝယ်ယူသူ အချက်အလက်များ
-                </Text>
-                <View style={styles.contactCards}>
-                  <View style={styles.contactCard}>
-                    <View style={styles.contactCardHeader}>
-                      <MaterialCommunityIcons name="account-circle-outline" size={17} color="black" />
-                      <Text style={styles.contactLabel}>နာမည်</Text>
+                {orderSummary?.totalWeight > 2 && (
+                  <View style={styles.summaryRow}>
+                    <View style={styles.overweightRow}>
+                      <Text style={styles.summaryLabel}>ဝန်ပိုကြေး</Text>
+                      <Text style={styles.weightText}>
+                        {orderSummary?.totalWeight?.toFixed(2)} KG
+                      </Text>
                     </View>
-                    <Text style={styles.contactValue}>
-                      {user?.userName || 'Guest User'}
+                    <Text style={styles.summaryValue}>
+                      MMK {orderSummary?.overweightCharge?.toLocaleString()}
                     </Text>
                   </View>
-                  <View style={styles.contactCard}>
-                    <View style={styles.contactCardHeader}>
-                      <Ionicons name="call-outline" size={24} color="#666666" />
-                      <Text style={styles.contactLabel}>ဖုန်းနံပါတ်</Text>
+                )}
+
+                <View style={[styles.summaryRow, styles.grandTotalRow]}>
+                  <Text style={styles.grandTotalLabel}>စုစုပေါင်း</Text>
+                  <Text style={styles.grandTotalValue}>
+                    MMK {orderSummary?.grandTotal?.toLocaleString()}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Payment Method Section */}
+            <View style={styles.paymentSection}>
+              <View style={styles.paymentHeader}>
+                <Text style={styles.sectionTitle}>ငွေပေးချေမှု</Text>
+                <Pressable
+                  style={styles.changeButton}
+                  onPress={() => router.push('/checkout-step3')}
+                >
+                  <Text style={styles.changeButtonText}>ပြောင်းလဲရန်</Text>
+                </Pressable>
+              </View>
+
+              <View style={styles.paymentMethodDisplay}>
+                {/* Payment Method Card */}
+                <View style={styles.paymentMethodCard}>
+                  <View style={styles.paymentCardLeft}>
+                    <View>
+                      <MaterialCommunityIcons name="currency-usd" size={20} color={colors.text.primary} />
                     </View>
-                    <Text style={styles.contactValue}>
-                      {contactInfo.phoneNumber || 'Not provided'}
-                    </Text>
+                    <Text style={styles.paymentMethodLabel}>ငွေပေးချေမှု</Text>
+                  </View>
+                  <Text style={styles.paymentMethodValue}>
+                    {selectedPaymentMethod === 'cash-on-delivery'
+                      ? 'အိမ်အရောက်ငွေချေ'
+                      : 'ငွေကြိုရှင်း'}
+                  </Text>
+                </View>
+
+                {/* Payment Type Card */}
+                <View style={styles.paymentMethodCard}>
+                  <View style={styles.paymentCardLeft}>
+                    <Ionicons name="wallet-outline" size={20} color={colors.text.primary} />
+                    <Text style={styles.paymentMethodLabel}>ငွေပေးချေမှု နည်းလမ်း</Text>
+                  </View>
+                  <View style={styles.paymentCardRight}>
+                    {paymentInfo?.paymentType === 'cash' && (
+                      <MaterialCommunityIcons name="currency-usd" size={16} color={colors.text.primary} />
+                    )}
+                    {selectedPaymentMethod === 'cash-on-delivery' ? (
+                      <Text style={styles.paymentMethodValue}>ငွေသား</Text>
+                    ) : (
+                      <View style={styles.kpayIconContainer}>
+                        <Image
+                          source={require('../assets/images/kpay.png')}
+                          style={styles.kpayIcon}
+                          resizeMode="contain"
+                        />
+                      </View>
+                    )}
                   </View>
                 </View>
               </View>
-            )}
-
-            {addressInfo && (
-              <View style={styles.exactAddressCard}>
-                <View style={styles.contactCardHeader}>
-                  <Ionicons name="location-outline" size={17} color="black" />
-                  <Text style={styles.contactLabel}>
-                    ပို့ဆောင်ရန် လိပ်စာ အတိအကျ
-                  </Text>
-                </View>
-
-                <Text style={styles.contactValue}>
-                  {addressInfo.fullAddress || 'No address provided'}
-                </Text>
-              </View>
-            )}
-          </View>
-        )}
-
-        {/* Purchased Items Section */}
-        <View style={styles.purchasedItemsSection}>
-          <Text style={styles.sectionTitle}>ဝယ်ယူထားသော ပစ္စည်းများ</Text>
-
-          <View style={styles.itemsList}>
-            {orderItems.map((item) => (
-              <View key={item.id} style={styles.itemRow}>
-                <Text style={styles.itemQuantity}>{item.quantity} ခု</Text>
-                <View style={styles.itemDetails}>
-                  <Text style={styles.itemName}>{item.name}</Text>
-                  <Text style={styles.itemWeight}>
-                    {item?.weight} KG
-                  </Text>
-                </View>
-                <Text style={styles.itemPrice}>
-                  MMK {(item.price * item.quantity)?.toLocaleString()}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </View>
-
-        {/* Order Summary Section */}
-        <View style={styles.orderSummarySection}>
-          <Text style={styles.sectionTitle}>အော်ဒါ အကျဉ်းချုပ်</Text>
-
-          <View style={styles.summaryContainer}>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>စုစုပေါင်း</Text>
-              <Text style={styles.summaryValue}>
-                MMK {orderSummary?.subtotal?.toLocaleString()}
-              </Text>
-            </View>
-
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>ပို့ဆောင်ခ</Text>
-              <Text style={styles.summaryValue}>
-                MMK {orderSummary?.shippingFee?.toLocaleString()}
-              </Text>
-            </View>
-
-            {orderSummary?.totalWeight > 2 && (
-              <View style={styles.summaryRow}>
-                <View style={styles.overweightRow}>
-                  <Text style={styles.summaryLabel}>ဝန်ပိုကြေး</Text>
-                  <Text style={styles.weightText}>
-                    {orderSummary?.totalWeight?.toFixed(2)} KG
-                  </Text>
-                </View>
-                <Text style={styles.summaryValue}>
-                  MMK {orderSummary?.overweightCharge?.toLocaleString()}
-                </Text>
-              </View>
-            )}
-
-            <View style={[styles.summaryRow, styles.grandTotalRow]}>
-              <Text style={styles.grandTotalLabel}>စုစုပေါင်း</Text>
-              <Text style={styles.grandTotalValue}>
-                MMK {orderSummary?.grandTotal?.toLocaleString()}
-              </Text>
             </View>
           </View>
-        </View>
-
-        {/* Payment Method Section */}
-        <View style={styles.paymentSection}>
-          <View style={styles.paymentHeader}>
-            <Text style={styles.sectionTitle}>ငွေပေးချေမှု</Text>
-            <Pressable
-              style={styles.changeButton}
-              onPress={() => router.push('/checkout-step3')}
-            >
-              <Text style={styles.changeButtonText}>ပြောင်းလဲရန်</Text>
-            </Pressable>
-          </View>
-
-          <View style={styles.paymentMethodDisplay}>
-            {/* Payment Method Card */}
-            <View style={styles.paymentMethodCard}>
-              <View style={styles.paymentCardLeft}>
-                <View>
-                  <MaterialCommunityIcons name="currency-usd" size={20} color={colors.text.primary} />
-                </View>
-                <Text style={styles.paymentMethodLabel}>ငွေပေးချေမှု</Text>
-              </View>
-              <Text style={styles.paymentMethodValue}>
-                {selectedPaymentMethod === 'cash-on-delivery'
-                  ? 'အိမ်အရောက်ငွေချေ'
-                  : 'ငွေကြိုရှင်း'}
-              </Text>
-            </View>
-
-            {/* Payment Type Card */}
-            <View style={styles.paymentMethodCard}>
-              <View style={styles.paymentCardLeft}>
-                <Ionicons name="wallet-outline" size={20} color={colors.text.primary} />
-                <Text style={styles.paymentMethodLabel}>ငွေပေးချေမှု နည်းလမ်း</Text>
-              </View>
-              <View style={styles.paymentCardRight}>
-                {paymentInfo?.paymentType === 'cash' && (
-                  <MaterialCommunityIcons name="currency-usd" size={16} color={colors.text.primary} />
-                )}
-                {selectedPaymentMethod === 'cash-on-delivery' ? (
-                  <Text style={styles.paymentMethodValue}>ငွေသား</Text>
-                ) : (
-                  <View style={styles.kpayIconContainer}>
-                    <Image
-                      source={require('../assets/images/kpay.png')}
-                      style={styles.kpayIcon}
-                      resizeMode="contain"
-                    />
-                  </View>
-                )}
-              </View>
-            </View>
-          </View>
-        </View>
-      </ScrollView>
+        }
+      />
 
       {/* Bottom Action Buttons */}
       <View style={styles.bottomActions}>
@@ -365,7 +358,7 @@ export default function CheckoutStep4() {
             isCreatingOrder && styles.continueActionButtonDisabled,
           ]}
           onPress={handleCreateOrder}
-          disabled={isCreatingOrder}
+          disabled={isCreatingOrder || !orderItems.length || !orderSummary}
         >
           {isCreatingOrder ? (
             <Text style={styles.continueActionText}>အော်ဒါ တင်နေသည်...</Text>
@@ -657,9 +650,8 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0.2, height: 0.1 },
     textShadowRadius: 0.5,
   },
-  itemsList: {
-    borderRadius: 12,
-    paddingVertical: 12,
+  listFooter: {
+    paddingTop: 36,
   },
   itemRow: {
     flexDirection: 'row',
@@ -671,7 +663,8 @@ const styles = StyleSheet.create({
   itemQuantity: {
     fontSize: 14,
     color: colors.text.primary,
-    width: "8%"
+    minWidth: '8%',
+    maxWidth: '25%',
   },
   itemDetails: {
     flex: 1,
@@ -693,6 +686,7 @@ const styles = StyleSheet.create({
 
   },
   itemPrice: {
+    maxWidth: '48%',
     fontSize: 16,
     fontWeight: '600',
     color: colors.text.primary,

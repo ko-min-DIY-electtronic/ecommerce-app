@@ -2,8 +2,7 @@ import {
   View,
   Text,
   StyleSheet,
-  Pressable,
-  ScrollView,
+  FlatList,
   ActivityIndicator,
   TouchableOpacity,
 } from 'react-native';
@@ -12,61 +11,24 @@ import { useRouter } from 'expo-router';
 import { useCartStore } from '../store/cartStore';
 import { useCheckoutStore } from '../store/checkoutStore';
 import colors from '../constants/colors';
+import CheckoutItemRow, { checkoutItemKey } from '../components/CheckoutItemRow';
 import PageHeader from './components/PageHeader';
-import { useRef, useState } from 'react';
+import { reviewCart } from '../utils/checkoutReview.mjs';
+import { useMemo, useRef, useState } from 'react';
+
+const renderRow = ({ item }) => <CheckoutItemRow item={item} styles={styles} />;
 
 export default function CheckoutStep2() {
   const router = useRouter();
   const navigating = useRef(false);
   const [isNavigating, setIsNavigating] = useState(false);
 
-  const { items, getTotalPrice } = useCartStore();
-  const { setOrderItems, setOrderSummary, checkoutData } = useCheckoutStore();
-  const deliveryData = checkoutData.addressInfo;
-
-  // Calculate total weight
-  const totalWeight = items.reduce(
-    (sum, item) => sum + item.unitWeight * item.quantity,
-    0,
-  );
-
-  // Calculate shipping fee from deliveryData.deliveryFee
-  const shippingFee = deliveryData?.deliveryFee;
-  const hasRates = deliveryData?.deliveryZone && Number.isFinite(shippingFee) &&
-    Number.isFinite(deliveryData.additionalWeightCharge);
-
-  // Calculate overweight charge (per incremental KG over 2KG)
-  const overweightCharge =
-    totalWeight > 2
-      ? Math.ceil(totalWeight - 2) * (deliveryData?.additionalWeightCharge || 0)
-      : 0;
-
-  // Calculate grand total
-  const grandTotal = getTotalPrice() + shippingFee + overweightCharge;
-  const canReview = hasRates && items.length > 0 && totalWeight > 0 &&
-    shippingFee + overweightCharge > 0 && Number.isFinite(grandTotal);
-
-  const saveStep2Data = () => {
-    // Save order items
-    const orderItems = items.map((item) => ({
-      id: item.id,
-      name: item.name,
-      quantity: item.quantity,
-      weight: item.unitWeight,
-      price: item.price,
-    }));
-
-    setOrderItems(orderItems);
-
-    // Save order summary
-    setOrderSummary({
-      subtotal: getTotalPrice(),
-      shippingFee,
-      overweightCharge,
-      grandTotal,
-      totalWeight,
-    });
-  };
+  const items = useCartStore(state => state.items);
+  const address = useCheckoutStore(state => state.checkoutData.addressInfo);
+  const review = useMemo(() => reviewCart(items, address), [items, address]);
+  const { totalWeight, subtotal, shippingFee, overweightCharge, grandTotal } =
+    review?.orderSummary ?? {};
+  const canReview = Boolean(review);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -78,86 +40,86 @@ export default function CheckoutStep2() {
         rightContent="စုစုပေါင်း အဆင့် ၄ ဆင့်"
       />
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Purchased Items Section */}
-        <View style={styles.purchasedItemsSection}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionTitleContainer}>
-              <Text style={styles.sectionTitle}>ဝယ်ယူထားသော</Text>
-              <Text style={styles.sectionTitle}>ပစ္စည်းများ</Text>
-            </View>
-            <View style={styles.stepBadge}>
-              <Text style={styles.stepBadgeText}>အဆင့် နံပါတ် ၂</Text>
-            </View>
-          </View>
-
-          <View style={styles.itemsListHeader}>
-            <Text style={styles.itemsListTitle}>ပစ္စည်းများစာရင်း</Text>
-            <Text style={styles.itemsCount}>{items.length} ခု </Text>
-          </View>
-
-          <View style={styles.itemsList}>
-            {items.map((item, index) => (
-              <View key={index} style={styles.itemRow}>
-                <Text style={styles.itemQuantity}>{item.quantity} ခု</Text>
-                <View style={styles.itemDetails}>
-                  <Text style={styles.itemName}>{item.name}</Text>
-                  <Text style={styles.itemWeight}>{item.unitWeight} kg</Text>
+      <FlatList
+        style={styles.content}
+        showsVerticalScrollIndicator={false}
+        data={review?.orderItems ?? []}
+        renderItem={renderRow}
+        keyExtractor={checkoutItemKey}
+        initialNumToRender={8}
+        maxToRenderPerBatch={6}
+        windowSize={5}
+        ListHeaderComponent={
+          <>
+            {/* Purchased Items Section */}
+            <View style={styles.purchasedItemsSection}>
+              <View style={styles.sectionHeader}>
+                <View style={styles.sectionTitleContainer}>
+                  <Text style={styles.sectionTitle}>ဝယ်ယူထားသော</Text>
+                  <Text style={styles.sectionTitle}>ပစ္စည်းများ</Text>
                 </View>
-                <Text style={styles.itemPrice}>
-                  MMK {(item.price * item.quantity).toLocaleString()}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </View>
-
-        {/* Order Summary Section */}
-        <View style={styles.orderSummarySection}>
-          <Text style={styles.sectionTitle}>အော်ဒါ အကျဉ်းချုပ်</Text>
-
-          {!canReview ? (
-            <Text>ပစ္စည်း၊ အလေးချိန်နှင့် ပို့ခကို အတည်မပြုနိုင်ပါ။ ပြန်သွားပြီး စစ်ဆေးပါ။</Text>
-          ) : (
-          <View style={styles.summaryContainer}>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>စုစုပေါင်း</Text>
-              <Text style={styles.summaryValue}>
-                MMK {getTotalPrice().toLocaleString()}
-              </Text>
-            </View>
-
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>ပို့ဆောင်ခ</Text>
-              <Text style={styles.summaryValue}>
-                MMK {shippingFee.toLocaleString()}
-              </Text>
-            </View>
-
-            {totalWeight > 2 && (
-              <View style={styles.summaryRow}>
-                <View style={styles.overweightRow}>
-                  <Text style={styles.summaryLabel}>ဝန်ပိုကြေး</Text>
-                  <Text style={styles.weightText}>
-                    {totalWeight.toFixed(1)} KG
-                  </Text>
+                <View style={styles.stepBadge}>
+                  <Text style={styles.stepBadgeText}>အဆင့် နံပါတ် ၂</Text>
                 </View>
-                <Text style={styles.summaryValue}>
-                  MMK {overweightCharge.toLocaleString()}
-                </Text>
               </View>
-            )}
 
-            <View style={[styles.summaryRow, styles.grandTotalRow]}>
-              <Text style={styles.grandTotalLabel}>စုစုပေါင်း</Text>
-              <Text style={styles.grandTotalValue}>
-                MMK {grandTotal.toLocaleString()}
-              </Text>
+              <View style={styles.itemsListHeader}>
+                <Text style={styles.itemsListTitle}>ပစ္စည်းများစာရင်း</Text>
+                <Text style={styles.itemsCount}>{items.length} ခု </Text>
+              </View>
+            </View>
+          </>
+        }
+        ListFooterComponent={
+          <View style={styles.listFooter}>
+            {/* Order Summary Section */}
+            <View style={styles.orderSummarySection}>
+              <Text style={styles.sectionTitle}>အော်ဒါ အကျဉ်းချုပ်</Text>
+
+              {!canReview ? (
+                <Text>ပစ္စည်း၊ အလေးချိန်နှင့် ပို့ခကို အတည်မပြုနိုင်ပါ။ ပြန်သွားပြီး စစ်ဆေးပါ။</Text>
+              ) : (
+                <View style={styles.summaryContainer}>
+                  <View style={styles.summaryRow}>
+                    <Text style={styles.summaryLabel}>စုစုပေါင်း</Text>
+                    <Text style={styles.summaryValue}>
+                      MMK {subtotal.toLocaleString()}
+                    </Text>
+                  </View>
+
+                  <View style={styles.summaryRow}>
+                    <Text style={styles.summaryLabel}>ပို့ဆောင်ခ</Text>
+                    <Text style={styles.summaryValue}>
+                      MMK {shippingFee.toLocaleString()}
+                    </Text>
+                  </View>
+
+                  {totalWeight > 2 && (
+                    <View style={styles.summaryRow}>
+                      <View style={styles.overweightRow}>
+                        <Text style={styles.summaryLabel}>ဝန်ပိုကြေး</Text>
+                        <Text style={styles.weightText}>
+                          {totalWeight.toFixed(1)} KG
+                        </Text>
+                      </View>
+                      <Text style={styles.summaryValue}>
+                        MMK {overweightCharge.toLocaleString()}
+                      </Text>
+                    </View>
+                  )}
+
+                  <View style={[styles.summaryRow, styles.grandTotalRow]}>
+                    <Text style={styles.grandTotalLabel}>စုစုပေါင်း</Text>
+                    <Text style={styles.grandTotalValue}>
+                      MMK {grandTotal.toLocaleString()}
+                    </Text>
+                  </View>
+                </View>
+              )}
             </View>
           </View>
-          )}
-        </View>
-      </ScrollView>
+        }
+      />
 
       {/* Bottom Action Buttons */}
       <View style={styles.bottomActions}>
@@ -178,9 +140,12 @@ export default function CheckoutStep2() {
           disabled={isNavigating || !canReview}
           onPress={() => {
             if (navigating.current || !canReview) return;
+            const cart = useCartStore.getState();
+            const checkout = useCheckoutStore.getState();
+            if (cart.items !== items || address !== checkout.checkoutData.addressInfo) return;
             navigating.current = true;
             setIsNavigating(true);
-            saveStep2Data();
+            checkout.setReview(review, cart.revision);
             router.push('/checkout-step3');
             setTimeout(() => { navigating.current = false; setIsNavigating(false); }, 1000);
           }}
@@ -302,9 +267,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#000000',
   },
-  itemsList: {
-    borderRadius: 12,
-    paddingVertical: 16,
+  listFooter: {
+    paddingTop: 48,
   },
   itemRow: {
     flexDirection: 'row',
@@ -316,7 +280,8 @@ const styles = StyleSheet.create({
   itemQuantity: {
     fontSize: 14,
     color: '#666666',
-    width: '8%',
+    minWidth: '8%',
+    maxWidth: '25%',
   },
   itemDetails: {
     flex: 1,
@@ -335,6 +300,7 @@ const styles = StyleSheet.create({
     color: colors.text.secondary,
   },
   itemPrice: {
+    maxWidth: '48%',
     fontSize: 14,
     fontWeight: '600',
     color: '#000000',
