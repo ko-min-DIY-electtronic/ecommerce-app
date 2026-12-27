@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -14,34 +14,29 @@ import {
 } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCatalog } from '../hooks/useCatalog';
+import { scheduleSearch, searchSource } from '../utils/searchTiming.mjs';
 import CatalogFooter from '../components/CatalogFooter';
 import Navbar from './components/Navbar';
 import ProductCard from './components/ProductCard';
 
 export default function Search() {
   const [searchQuery, setSearchQuery] = useState('');
-  const [debounced, setDebounced] = useState('');
+  const [activeTerm, setActiveTerm] = useState('');
+  const client = useQueryClient();
   const insets = useSafeAreaInsets();
   const tabBarHeight = 60 + insets.bottom + 16;
   const searchInputRef = useRef(null);
   const term = searchQuery.trim();
   const hasSearched = Boolean(term);
-  const ready = hasSearched && term === debounced;
+  const ready = hasSearched && term === activeTerm;
 
-  // Debounce search - wait 500ms after user stops typing.
-  useEffect(() => {
-    if (!term) {
-      setDebounced('');
-      return;
-    }
-    const timer = setTimeout(() => setDebounced(term), 500);
-    return () => clearTimeout(timer);
-  }, [term]);
+  useLayoutEffect(() => scheduleSearch(client, term, setActiveTerm), [client, term]);
 
   // Changing the key detaches stale results while the next term is pending.
   const { products, total, isLoading, error, refetch, loadMore, footer } =
-    useCatalog(['search', ready ? term : '', ''], { enabled: ready });
+    useCatalog(searchSource(ready ? term : ''), { enabled: ready });
   const searchResults = ready ? products : [];
   const isSearching = hasSearched && (!ready || isLoading);
 

@@ -6,6 +6,7 @@ import getByTag from '../services/products/getByTag';
 import getNewArrivals from '../services/products/getNewArrivalsProducts';
 import getStocks from '../services/products/getStocks';
 import { collectProducts, PAGE_SIZE, readPage } from '../utils/catalogPages.mjs';
+import { SEARCH_FRESH_MS } from '../utils/searchTiming.mjs';
 
 const MINUTE = 60_000;
 
@@ -55,17 +56,22 @@ export function useCatalog(source, { filter = '', preview = false, enabled = tru
   useEffect(() => setLimit(PAGE_SIZE), [kind, value, category, term]);
 
   const {
-    data, hasNextPage, fetchNextPage, isFetching, isLoading,
+    data: cachedData, hasNextPage, fetchNextPage, isFetching, isLoading,
     isFetchingNextPage, isFetchNextPageError, error, refetch,
   } = useInfiniteQuery({
     queryKey: ['catalog', ...source],
     queryFn: fetchCatalogPage,
     initialPageParam: 1,
     getNextPageParam: (last) => last.nextPage,
-    staleTime: kind === 'search' ? MINUTE : 5 * MINUTE,
+    staleTime: kind === 'search' ? SEARCH_FRESH_MS : 5 * MINUTE,
     enabled,
   });
 
+  // Expired search results must not mask the loading or retry state. Keep
+  // already loaded rows visible when only the next page is pending or failed.
+  const refreshing = kind === 'search' && isFetching && !isFetchingNextPage;
+  const failedRefresh = kind === 'search' && error && !isFetchNextPageError;
+  const data = refreshing || failedRefresh ? undefined : cachedData;
   const matches = useMemo(() => collectProducts(data?.pages ?? [], term), [data, term]);
   const visible = preview ? Math.min(limit, 50) : limit;
   const products = useMemo(() => matches.slice(0, visible), [matches, visible]);
@@ -91,7 +97,7 @@ export function useCatalog(source, { filter = '', preview = false, enabled = tru
     products,
     total: term ? (hasNextPage ? null : matches.length)
       : (data?.pages[0]?.total ?? matches.length),
-    isLoading,
+    isLoading: isLoading || refreshing,
     error: !data ? error?.message : null,
     refetch,
     loadMore,

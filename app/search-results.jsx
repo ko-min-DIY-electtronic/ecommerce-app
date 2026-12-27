@@ -10,6 +10,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCatalog } from '../hooks/useCatalog';
+import { searchSource } from '../utils/searchTiming.mjs';
 import CatalogFooter from '../components/CatalogFooter';
 import ProductCard from './components/ProductCard';
 import PageHeader from './components/PageHeader';
@@ -18,7 +19,7 @@ import colors from '../constants/colors';
 export default function SearchResults() {
   const { query, category } = useLocalSearchParams();
   const { products: searchResults, isLoading: loading, error, refetch, loadMore, footer } =
-    useCatalog(['search', query?.trim() || '', category || '']);
+    useCatalog(searchSource(query || '', category || ''));
   const insets = useSafeAreaInsets();
   const headerHeight = 56 + insets.top;
 
