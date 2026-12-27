@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { memo, useState, useEffect } from 'react';
 import { useLocalSearchParams, router } from 'expo-router';
 import {
   View,
@@ -8,7 +8,9 @@ import {
   ScrollView,
   ActivityIndicator,
   Modal,
-  Dimensions,
+  FlatList,
+  RefreshControl,
+  useWindowDimensions,
 } from 'react-native';
 import {
   SafeAreaView,
@@ -18,55 +20,96 @@ import { Ionicons } from '@expo/vector-icons';
 import PageHeader from '../components/PageHeader';
 import { useCartStore } from '../../store/cartStore';
 import RemoteImage from '../../components/RemoteImage';
-import handleGetProductById from '../../services/products/getProductById';
+import { useProductDetail } from '../../hooks/useProductDetail';
+import { validCode } from '../../utils/productDetail.mjs';
 import colors from '../../constants/colors';
+
+const Gallery = memo(function Gallery({ images }) {
+  const { width } = useWindowDimensions();
+  const [index, setIndex] = useState(0);
+  const data = Array.isArray(images) && images.length ? images : [null];
+  const selected = Math.min(index, data.length - 1);
+  return (
+    <>
+      <FlatList
+        key={width}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        style={styles.carousel}
+        initialNumToRender={1}
+        maxToRenderPerBatch={2}
+        windowSize={3}
+        initialScrollIndex={selected}
+        getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
+        onMomentumScrollEnd={event => setIndex(Math.max(0, Math.round(event.nativeEvent.contentOffset.x / width)))}
+        data={data}
+        keyExtractor={(_, i) => String(i)}
+        renderItem={({ item }) => (
+          <RemoteImage uri={item?.url} style={[styles.carouselImage, { width }]} contentFit="contain" />
+        )}
+      />
+      <View pointerEvents="none" style={styles.indicatorContainer}>
+        {data.length > 8 ? <Text style={styles.counter}>{selected + 1} / {data.length}</Text>
+          : data.map((_, i) => <View key={i} style={[styles.indicator, i === selected && styles.activeIndicator]} />)}
+      </View>
+    </>
+  );
+});
+
+function LoadingProduct() {
+  return (
+    <View accessibilityLabel="ပစ္စည်းအသေးစိတ် ရယူနေပါတယ်" style={styles.skeleton}>
+      {[240, 26, 18, 24, 56, 48].map((height, i) => (
+        <View key={i} style={[styles.block, { height }, i === 2 && { width: '55%' }]} />
+      ))}
+    </View>
+  );
+}
+
+function DetailError({ kind, retry }) {
+  const messages = {
+    missing: 'ဒီပစ္စည်း မရှိတော့ပါ။',
+    network: 'အင်တာနက်ချိတ်ဆက်မှု စစ်ဆေးပါ။',
+    code: 'ပစ္စည်းကုဒ် မမှန်ပါ။',
+  };
+  return (
+    <View style={styles.alert}>
+      <Text style={styles.errorText}>{messages[kind] ?? 'ခဏအကြာမှာ ပြန်စမ်းပါ။'}</Text>
+      {retry && <TouchableOpacity accessibilityRole="button" onPress={retry} style={styles.retry}>
+        <Text style={styles.buyButtonText}>ပြန်စစ်မယ်</Text>
+      </TouchableOpacity>}
+    </View>
+  );
+}
 
 export default function ProductDetail() {
   const { id } = useLocalSearchParams();
-  const items = useCartStore((state) => state.items);
+  const query = useProductDetail(id);
+  const valid = validCode(id);
+  const retry = () => query.refetch({ cancelRefetch: false });
+  if (!valid || !query.data || query.error?.kind === 'missing') {
+    return (
+      <SafeAreaView style={styles.container}>
+        <PageHeader title="ပစ္စည်း အသေးစိတ်" sticky={false} showBackButton />
+        {valid && query.isLoading ? <LoadingProduct /> : (
+          <DetailError kind={valid ? query.error?.kind : 'code'} retry={valid ? retry : null} />
+        )}
+      </SafeAreaView>
+    );
+  }
+  return <ProductContent key={id} product={query.data} query={query} retry={retry} />;
+}
+
+function ProductContent({ product, query, retry }) {
+  const existingCartItem = useCartStore(state => state.items.find(item => item.id === product._id));
   const insets = useSafeAreaInsets();
   const headerHeight = 56 + insets.top; // Approximate header height (padding + content + safe area)
   const addItem = useCartStore((state) => state.addItem);
   const updateQuantity = useCartStore((state) => state.updateQuantity);
   const [quantity, setQuantity] = useState(0);
-  const [product, setProduct] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
   const [buying, setBuying] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
-  const [currentImageIndex, setCurrentImageIndex] = useState(0);
-  const { width: screenWidth } = Dimensions.get('window');
-
-  // console.log(product.data);
-
-  useEffect(() => {
-    const fetchProduct = async () => {
-      try {
-        setLoading(true);
-        const result = await handleGetProductById(id);
-        if (result.success) {
-          // console.log('product', result.data.data.data);
-          setProduct(result.data.data.data);
-          // console.log('product', result.data.data.data);
-        } else {
-          setError(result.error);
-        }
-      } catch (err) {
-        setError('Failed to fetch product');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    if (id) {
-      fetchProduct();
-    }
-  }, [id]);
-
-  const existingCartItem = items.find(
-    (item) =>
-      item.productCode === id || (product && item.id === product._id),
-  );
 
   useEffect(() => {
     if (existingCartItem) {
@@ -120,48 +163,6 @@ export default function ProductDetail() {
     }
   };
 
-  const handleImageScroll = (event) => {
-    const slideWidth = screenWidth;
-    const offset = event.nativeEvent.contentOffset.x;
-    const newIndex = Math.round(offset / slideWidth);
-    setCurrentImageIndex(newIndex);
-  };
-
-  const renderImageIndicator = (index) => {
-    return (
-      <View
-        key={index}
-        style={[
-          styles.indicator,
-          index === currentImageIndex && styles.activeIndicator,
-        ]}
-      />
-    );
-  };
-
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <PageHeader title="ပစ္စည်း အသေးစိတ်" />
-        <View style={[styles.loadingContainer, { paddingTop: headerHeight }]}>
-          <ActivityIndicator size="large" color="#333333" />
-          <Text style={styles.loadingText}>Loading product...</Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  if (error || !product) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <PageHeader title="ပစ္စည်း အသေးစိတ်" />
-        <View style={[styles.errorContainer, { paddingTop: headerHeight }]}>
-          <Text style={styles.errorText}>{error || 'Product not found'}</Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
   return (
     <SafeAreaView style={styles.container}>
       <PageHeader
@@ -170,39 +171,18 @@ export default function ProductDetail() {
         showBackButton={true}
       />
       <ScrollView
+        refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={retry} />}
         style={styles.scrollView}
         contentContainerStyle={{ paddingTop: headerHeight }}
       >
-        <View style={styles.imageContainer}>
-          <ScrollView
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            onMomentumScrollEnd={handleImageScroll}
-            style={styles.carousel}
-          >
-            {product.images && product.images.length > 0 ? (
-              product.images.map((image, index) => (
-                <RemoteImage
-                  key={index}
-                  uri={image?.url}
-                  style={[styles.carouselImage, { width: screenWidth }]}
-                  contentFit="contain"
-                />
-              ))
-            ) : (
-              <RemoteImage
-                style={[styles.carouselImage, { width: screenWidth }]}
-              />
-            )}
-          </ScrollView>
-
-          {/* Image Indicators */}
-          <View style={styles.indicatorContainer}>
-            {product.images && product.images.length > 0
-              ? product.images.map((_, index) => renderImageIndicator(index))
-              : renderImageIndicator(0)}
+        {query.isError && (
+          <View style={styles.alert}>
+            <Text>အသစ်ရယူမရပါ။ ယခင်အချက်အလက်ကို ပြထားပါတယ်။</Text>
+            <DetailError kind={query.error?.kind} retry={retry} />
           </View>
+        )}
+        <View style={styles.imageContainer}>
+          <Gallery images={product.images} />
 
           {/* Discount Badge */}
           {product.isDiscounted && product.discountPercentage > 0 && (
@@ -420,6 +400,11 @@ export default function ProductDetail() {
 }
 
 const styles = StyleSheet.create({
+  counter: { color: '#FFF', backgroundColor: '#333', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 },
+  skeleton: { padding: 20, gap: 16 },
+  block: { borderRadius: 10, backgroundColor: '#ECECEC' },
+  alert: { padding: 14, alignItems: 'center', gap: 10 },
+  retry: { backgroundColor: colors.button.primary, borderRadius: 22, paddingHorizontal: 24, paddingVertical: 10 },
   container: {
     flex: 1,
     backgroundColor: colors.background.primary,
