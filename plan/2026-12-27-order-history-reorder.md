@@ -40,3 +40,12 @@ Android Expo Go, headless Pixel 4, 100 synthetic orders, one warmup pair then
 five alternating cold list mounts. Median mount to first row layout 2321 → 315 ms,
 100 → 15 rows measured after 650 ms, one list request each. Last row reached.
 Mock services and simplified navigation, not production latency or bandwidth.
+
+### 7.2 results
+
+49/49 Node tests, TypeScript, JSX transpilation and whitespace checks passed.
+Also mounted the detail component with a mocked router, checkout and GET response.
+Verified the unconfirmed KBZPay label, matching-reference navigation and a switch
+to a verified second order without that action. The API stores historical retail
+prices even for some wholesale totals. Suppress inconsistent per-line amounts
+instead of implying they add up to the recorded subtotal.
