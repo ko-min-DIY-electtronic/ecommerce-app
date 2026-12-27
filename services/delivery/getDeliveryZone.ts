@@ -5,6 +5,7 @@ export interface GetDeliveryZoneResponse {
   message: string;
   data: {
     deliveryZone: string;
+    rates?: Partial<import('./getDeliveries').Delivery>;
   };
 }
 
@@ -40,7 +41,6 @@ export const getDeliveryZone = async (
         deliveryZone);
 
     if (!deliveryZone || !isSuccessful) {
-      console.warn('No delivery zone found or API failed:', response.data);
       return {
         success: false,
         message: response.data.message || 'ပို့ဆောင်ရေး နယ်မြေ ရှာမတွေ့ပါ။',
@@ -58,7 +58,6 @@ export const getDeliveryZone = async (
       },
     };
   } catch (error: any) {
-    console.error('Error fetching delivery zone:', error);
     return {
       success: false,
       message:

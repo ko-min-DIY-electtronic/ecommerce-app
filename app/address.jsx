@@ -9,43 +9,16 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { router, useFocusEffect } from 'expo-router';
-import { useState, useEffect, useCallback } from 'react';
-import { getUserAddresses } from '../services/user/getUserAddresses';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { useAddresses, useAddressesChanged } from '../hooks/useAddresses';
 import deleteAddress from '../services/user/deleteAddress';
 import PageHeader from './components/PageHeader';
 
 export default function Address() {
-  const [addresses, setAddresses] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const { addresses, loading, error, retry: fetchAddresses } = useAddresses();
+  const addressesChanged = useAddressesChanged();
   const [deletingAddressId, setDeletingAddressId] = useState(null);
-
-  useEffect(() => {
-    fetchAddresses();
-  }, []);
-
-  // Refetch addresses when screen comes into focus (e.g., returning from add-address)
-  useFocusEffect(
-    useCallback(() => {
-      fetchAddresses();
-    }, [])
-  );
-
-  const fetchAddresses = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await getUserAddresses();
-      setAddresses(response.data);
-    } catch (err) {
-      console.error('Error fetching addresses:', err);
-      setError('Failed to load addresses');
-      Alert.alert('Error', 'Failed to load addresses. Please try again.');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleDeleteAddress = (address) => {
     Alert.alert(
@@ -65,10 +38,7 @@ export default function Address() {
               const response = await deleteAddress(address._id);
 
               if (response.success) {
-                // Remove the deleted address from the list
-                setAddresses((prevAddresses) =>
-                  prevAddresses.filter((addr) => addr._id !== address._id)
-                );
+                addressesChanged();
                 Alert.alert(
                   'အောင်မြင်ပါသည်',
                   'လိပ်စာ အောင်မြင်စွာ ဖျက်ပြီးပါပြီ'

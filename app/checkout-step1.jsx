@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -15,7 +15,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useAuthStore } from '../store/authStore';
 import { useCheckoutStore } from '../store/checkoutStore';
-import { getUserAddresses } from '../services/user/getUserAddresses';
+import { useAddresses } from '../hooks/useAddresses';
+import { matchesAddress, resolveDelivery } from '../utils/checkoutDelivery.mjs';
+import { useCartStore } from '../store/cartStore';
+import { getDeliveries } from '../services/delivery/getDeliveries';
 import { getDeliveryZone } from '../services/delivery/getDeliveryZone';
 import PageHeader from './components/PageHeader';
 import colors from '../constants/colors';
@@ -24,11 +27,10 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import DeliveryZoneErrorModal from './components/DeliveryZoneErrorModal';
 
 const SkeletonItem = ({ style }) => {
-  const animatedValue = new Animated.Value(0);
+  const animatedValue = useRef(new Animated.Value(0)).current;
 
   React.useEffect(() => {
-    const startAnimation = () => {
-      Animated.sequence([
+    const animation = Animated.loop(Animated.sequence([
         Animated.timing(animatedValue, {
           toValue: 1,
           duration: 1000,
@@ -41,11 +43,10 @@ const SkeletonItem = ({ style }) => {
           easing: Easing.inOut(Easing.ease),
           useNativeDriver: true,
         }),
-      ]).start(() => startAnimation());
-    };
-
-    startAnimation();
-  }, []);
+      ]));
+    animation.start();
+    return () => animation.stop();
+  }, [animatedValue]);
 
   const opacity = animatedValue.interpolate({
     inputRange: [0, 1],
@@ -68,12 +69,12 @@ const SkeletonItem = ({ style }) => {
 
 export default function CheckoutStep1() {
   const router = useRouter();
-  const { user, isAuthenticated } = useAuthStore();
-  const { setContactInfo, setAddressInfo } = useCheckoutStore();
-  const [selectedAddressType, setSelectedAddressType] = useState(null);
-  const [userAddresses, setUserAddresses] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const user = useAuthStore(state => state.user);
+  const { addresses: userAddresses, loading, error, retry } = useAddresses();
+  const resetDelivery = useCheckoutStore(state => state.resetDelivery);
+  const saved = useCheckoutStore(state => state.checkoutData.addressInfo);
+  const [selectedAddressType, setSelectedAddressType] = useState(saved?.addressId ?? null);
+  const inFlight = useRef(null);
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [modalMessage, setModalMessage] = useState('');
   const [isNavigating, setIsNavigating] = useState(false);
@@ -83,96 +84,61 @@ export default function CheckoutStep1() {
     label: address.note,
   }));
 
-  useFocusEffect(
-    useCallback(() => {
-      const fetchUserData = async () => {
-        try {
-          setLoading(true);
-          if (user && isAuthenticated) {
-            const response = await getUserAddresses();
-            if (response.success) {
-              setUserAddresses(response.data);
-            }
-          }
-        } catch (err) {
-          console.error('Error fetching user addresses:', err);
-          setError('Failed to load user addresses');
-        } finally {
-          setLoading(false);
-        }
-      };
+  const currentAddress = selectedAddressType
+    ? userAddresses.find(row => row._id === selectedAddressType)
+    : userAddresses[0];
 
-      fetchUserData();
-    }, [user, isAuthenticated]),
-  );
+  useFocusEffect(useCallback(() => {
+    setIsNavigating(false);
+    return () => { inFlight.current = null; };
+  }, []));
 
-  const getCurrentAddress = () => {
-    if (userAddresses.length === 0) return null;
-    if (selectedAddressType) {
-      return userAddresses.find(
-        (address) => address._id === selectedAddressType,
-      );
-    }
-    return userAddresses[0]; // Use first address as default
+  useEffect(() => {
+    if (loading || error) return;
+    if (!selectedAddressType && currentAddress) setSelectedAddressType(currentAddress._id);
+    if (saved && !matchesAddress(saved, currentAddress)) resetDelivery();
+  }, [loading, error, selectedAddressType, currentAddress, saved, resetDelivery]);
+
+  const selectAddress = id => {
+    if (id === selectedAddressType) return;
+    inFlight.current = null;
+    setIsNavigating(false);
+    resetDelivery();
+    setSelectedAddressType(id);
   };
 
-  const currentAddress = getCurrentAddress();
-
-  // Set default selected address when addresses are loaded
-  useEffect(() => {
-    if (userAddresses.length > 0 && !selectedAddressType) {
-      setSelectedAddressType(userAddresses[0]._id);
-    }
-  }, [userAddresses, selectedAddressType]);
-
-  const saveStep1Data = async () => {
-    if (user && currentAddress) {
-      // Save contact info
-      setContactInfo({
-        name: user.userName,
-        phoneNumber: user.phoneNumber,
-      });
-
-      // Fetch delivery zone
-      let deliveryZone = '';
-      try {
-        const deliveryZoneResponse = await getDeliveryZone(
-          currentAddress.city,
-          currentAddress.township,
-        );
-        // console.log("deliveryZoneResponse", deliveryZoneResponse);
-        if (
-          deliveryZoneResponse.success &&
-          deliveryZoneResponse.data.deliveryZone
-        ) {
-          deliveryZone = deliveryZoneResponse.data.deliveryZone;
-        } else {
-          setModalMessage(deliveryZoneResponse.message);
-          setShowErrorModal(true);
-          return false;
-        }
-      } catch (error) {
-        console.error('Error fetching delivery zone:', error);
-        setModalMessage(
-          'ပို့ဆောင်ရေး အချက်အလက်များကို ရယူရာတွင် အမှားအယွင်းရှိနေပါသည်။',
-        );
-        setShowErrorModal(true);
-        return false;
-      }
-
-      // Save address info with delivery zone
-      setAddressInfo({
+  const disabled = loading || Boolean(error) || !currentAddress || !user || isNavigating;
+  const proceed = async () => {
+    if (disabled || inFlight.current) return;
+    const session = useCartStore.getState().session;
+    const request = {};
+    inFlight.current = request;
+    const current = () => inFlight.current === request &&
+      useCartStore.getState().session === session && useCartStore.getState().owner === user._id;
+    setIsNavigating(true);
+    try {
+      const rates = await resolveDelivery(currentAddress, getDeliveryZone, getDeliveries);
+      if (!current()) return;
+      const checkout = useCheckoutStore.getState();
+      checkout.resetDelivery();
+      checkout.setContactInfo({ name: user.userName, phoneNumber: user.phoneNumber });
+      checkout.setAddressInfo({
         addressId: currentAddress._id,
-        addressType: selectedAddressType || 'home',
+        addressType: currentAddress._id,
         city: currentAddress.city,
         township: currentAddress.township,
         fullAddress: currentAddress.address,
         deliveryType: 'ဂိတ်ချနဲ့ ပို့မယ်',
-        deliveryZone,
+        ...rates,
       });
-      return true;
+      router.push('/checkout-step2');
+    } catch {
+      if (!current()) return;
+      inFlight.current = null;
+      setIsNavigating(false);
+      setModalMessage('ပို့ခ မရရှိပါ။ လိပ်စာစစ်ပြီး ထပ်မံကြိုးစားပါ။');
+      setShowErrorModal(true);
     }
-    return false;
   };
 
   return (
@@ -198,6 +164,7 @@ export default function CheckoutStep1() {
         {error && (
           <View style={styles.errorContainer}>
             <Text style={styles.errorText}>{error}</Text>
+            <Pressable onPress={retry}><Text>ပြန်စစ်မယ်</Text></Pressable>
           </View>
         )}
 
@@ -258,6 +225,9 @@ export default function CheckoutStep1() {
             </Pressable>
           </View>
 
+          {!loading && !error && !currentAddress && (
+            <Text>{userAddresses.length ? 'လိပ်စာ ပြန်ရွေးပါ။' : 'လိပ်စာ ထည့်ပေးပါ။'}</Text>
+          )}
           {/* Address Type Tabs */}
           {addressTypes.length > 0 && (
             <ScrollView
@@ -273,7 +243,7 @@ export default function CheckoutStep1() {
                     styles.addressTab,
                     selectedAddressType === type.key && styles.addressTabActive,
                   ]}
-                  onPress={() => setSelectedAddressType(type.key)}
+                  onPress={() => selectAddress(type.key)}
                 >
                   <Text
                     style={[
@@ -363,19 +333,9 @@ export default function CheckoutStep1() {
           <Text style={styles.backActionText}>ပြန်သွားမယ်</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.confirmActionButton, isNavigating && { opacity: 0.7 }]}
-          disabled={isNavigating}
-          onPress={async () => {
-            if (isNavigating) return;
-            setIsNavigating(true);
-            const success = await saveStep1Data();
-            if (success) {
-              router.push('/checkout-step2');
-              setTimeout(() => setIsNavigating(false), 1000);
-            } else {
-              setIsNavigating(false); // Enable button if save failed
-            }
-          }}
+          style={[styles.confirmActionButton, disabled && { opacity: 0.7 }]}
+          disabled={disabled}
+          onPress={proceed}
         >
           {isNavigating ? (
             <ActivityIndicator size="small" color="#FFFFFF" />

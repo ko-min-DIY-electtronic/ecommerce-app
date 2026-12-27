@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState, useEffect } from 'react';
 import EvilIcons from '@expo/vector-icons/EvilIcons';
+import { useAddressesChanged } from '../hooks/useAddresses';
 import addAddress from '../services/user/addAddress';
 import updateAddress from '../services/user/updateAddress';
 import { useAuthStore } from '../store/authStore';
@@ -21,6 +22,7 @@ import { getDeliveries } from '../services/delivery/getDeliveries';
 import PageHeader from './components/PageHeader';
 
 export default function AddAddress() {
+  const addressesChanged = useAddressesChanged();
   const { user } = useAuthStore();
   const params = useLocalSearchParams();
   const addressData = params.addressData
@@ -154,6 +156,7 @@ export default function AddAddress() {
         const response = await updateAddress(addressData._id, updateData);
 
         if (response.success) {
+          addressesChanged();
           Toast.show({
             type: 'success',
             text1: 'အောင်မြင်',
@@ -189,6 +192,7 @@ export default function AddAddress() {
         const response = await addAddress(newAddressData);
 
         if (response.success) {
+          addressesChanged();
           router.back();
         } else {
           Toast.show({

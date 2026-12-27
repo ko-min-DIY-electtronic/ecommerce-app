@@ -13,56 +13,16 @@ import { useCartStore } from '../store/cartStore';
 import { useCheckoutStore } from '../store/checkoutStore';
 import colors from '../constants/colors';
 import PageHeader from './components/PageHeader';
-import { useEffect, useState } from 'react';
-import getDeliveries from '../services/delivery/getDeliveries';
-import DeliveryZoneErrorModal from './components/DeliveryZoneErrorModal';
+import { useRef, useState } from 'react';
 
 export default function CheckoutStep2() {
   const router = useRouter();
-  const [deliveryData, setDeliveryData] = useState(null);
-  const [showErrorModal, setShowErrorModal] = useState(false);
-  const [modalMessage, setModalMessage] = useState('');
+  const navigating = useRef(false);
   const [isNavigating, setIsNavigating] = useState(false);
 
   const { items, getTotalPrice } = useCartStore();
   const { setOrderItems, setOrderSummary, checkoutData } = useCheckoutStore();
-  const deliveryZone = checkoutData?.addressInfo?.deliveryZone;
-
-  const getDelidata = async () => {
-    try {
-      const response = await getDeliveries();
-      // console.log("response", response);
-      if (response.status === 'success') {
-        const matchedDelivery = response.data.find(
-          (delivery) => delivery._id === deliveryZone,
-        );
-        if (matchedDelivery) {
-          setDeliveryData(matchedDelivery);
-        } else {
-          setModalMessage('ပို့ဆောင်ရေး နယ်မြေ အချက်အလက်များကို ရှာမတွေ့ပါ။');
-          setShowErrorModal(true);
-        }
-      } else {
-        setModalMessage(response.message);
-        setShowErrorModal(true);
-      }
-    } catch (error) {
-      console.error('Error fetching deliveries:', error);
-      setModalMessage(
-        error?.message ||
-          'ပို့ဆောင်ရေး အချက်အလက်များကို ရယူရာတွင် အမှားအယွင်းရှိနေပါသည်။',
-      );
-      setShowErrorModal(true);
-    }
-  };
-  // console.log('deliveryData', deliveryData);
-  // console.log("items", items);
-
-  useEffect(() => {
-    if (deliveryZone) {
-      getDelidata();
-    }
-  }, [deliveryZone]);
+  const deliveryData = checkoutData.addressInfo;
 
   // Calculate total weight
   const totalWeight = items.reduce(
@@ -71,7 +31,9 @@ export default function CheckoutStep2() {
   );
 
   // Calculate shipping fee from deliveryData.deliveryFee
-  const shippingFee = deliveryData?.deliveryFee || 0;
+  const shippingFee = deliveryData?.deliveryFee;
+  const hasRates = deliveryData?.deliveryZone && Number.isFinite(shippingFee) &&
+    Number.isFinite(deliveryData.additionalWeightCharge);
 
   // Calculate overweight charge (per incremental KG over 2KG)
   const overweightCharge =
@@ -81,6 +43,8 @@ export default function CheckoutStep2() {
 
   // Calculate grand total
   const grandTotal = getTotalPrice() + shippingFee + overweightCharge;
+  const canReview = hasRates && items.length > 0 && totalWeight > 0 &&
+    shippingFee + overweightCharge > 0 && Number.isFinite(grandTotal);
 
   const saveStep2Data = () => {
     // Save order items
@@ -152,6 +116,9 @@ export default function CheckoutStep2() {
         <View style={styles.orderSummarySection}>
           <Text style={styles.sectionTitle}>အော်ဒါ အကျဉ်းချုပ်</Text>
 
+          {!canReview ? (
+            <Text>ပစ္စည်း၊ အလေးချိန်နှင့် ပို့ခကို အတည်မပြုနိုင်ပါ။ ပြန်သွားပြီး စစ်ဆေးပါ။</Text>
+          ) : (
           <View style={styles.summaryContainer}>
             <View style={styles.summaryRow}>
               <Text style={styles.summaryLabel}>စုစုပေါင်း</Text>
@@ -188,6 +155,7 @@ export default function CheckoutStep2() {
               </Text>
             </View>
           </View>
+          )}
         </View>
       </ScrollView>
 
@@ -206,19 +174,15 @@ export default function CheckoutStep2() {
           <Text style={styles.backActionText}>ပြန်သွားမယ်</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.confirmActionButton, isNavigating && { opacity: 0.7 }]}
-          disabled={isNavigating}
+          style={[styles.confirmActionButton, (isNavigating || !canReview) && { opacity: 0.7 }]}
+          disabled={isNavigating || !canReview}
           onPress={() => {
-            if (isNavigating) return;
-            if (!deliveryData) {
-              setModalMessage('ပို့ဆောင်ရေး အချက်အလက်များ မပြည့်စုံသေးပါ။');
-              setShowErrorModal(true);
-              return;
-            }
+            if (navigating.current || !canReview) return;
+            navigating.current = true;
             setIsNavigating(true);
             saveStep2Data();
             router.push('/checkout-step3');
-            setTimeout(() => setIsNavigating(false), 1000);
+            setTimeout(() => { navigating.current = false; setIsNavigating(false); }, 1000);
           }}
         >
           {isNavigating ? (
@@ -228,14 +192,6 @@ export default function CheckoutStep2() {
           )}
         </TouchableOpacity>
       </View>
-      <DeliveryZoneErrorModal
-        visible={showErrorModal}
-        onClose={() => {
-          setShowErrorModal(false);
-          router.back();
-        }}
-        message={modalMessage}
-      />
     </SafeAreaView>
   );
 }

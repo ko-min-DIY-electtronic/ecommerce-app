@@ -9,6 +9,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { toastConfig } from '../services/utils/toastConfig';
 import { storefrontOrigin } from '../utils/storefrontConfig';
+import { useCartStore } from '../store/cartStore';
 import { initializeShopping, useAuthStore, registerUnauthorizedRedirect } from '../store/authStore';
 
 // Keep native splash screen visible until fonts finish loading
@@ -79,6 +80,11 @@ const TAB_BAR_OPTIONS = {
 
 export default function RootLayout() {
   const pathname = usePathname();
+  useEffect(() => useCartStore.subscribe((cart, previous) => {
+    if (cart.session !== previous.session) {
+      queryClient.removeQueries({ queryKey: ['addresses', previous.owner, previous.session] });
+    }
+  }), []);
   const hydrated = useAuthStore(state => state.isHydrated);
   const [cartReady, setCartReady] = useState(false);
   const directEntry = useRef(!storefrontOrigin && pathname !== '/').current;

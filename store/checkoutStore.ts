@@ -20,6 +20,9 @@ export interface AddressInfo {
   fullAddress: string;
   deliveryType: string;
   deliveryZone?: string;
+  deliveryFee?: number;
+  additionalWeightCharge?: number;
+  checkedAt?: number;
 }
 
 export interface OrderItem {
@@ -102,6 +105,7 @@ interface CheckoutState {
   checkoutData: CheckoutData;
 
   // Step 1 Actions
+  resetDelivery: () => void;
   setContactInfo: (contactInfo: ContactInfo) => void;
   setAddressInfo: (addressInfo: AddressInfo) => void;
 
@@ -147,6 +151,12 @@ export const useCheckoutStore = create<CheckoutState>()(
       checkoutData: initialCheckoutData,
 
       // Step 1 Actions
+      resetDelivery: () => set(({ checkoutData }) => ({
+        checkoutData: {
+          ...checkoutData, addressInfo: null, orderItems: [], orderSummary: null,
+          cartRevision: undefined, paymentInfo: null,
+        },
+      })),
       setContactInfo: (contactInfo: ContactInfo) =>
         set((state) => ({
           checkoutData: {

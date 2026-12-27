@@ -2,7 +2,7 @@ import api from '../api';
 
 export interface UserAddress {
   _id: string;
-  userId: string;
+  userId: string | { _id: string };
   note: string;
   address: string;
   city: string;
@@ -10,32 +10,12 @@ export interface UserAddress {
   __v: number;
 }
 
-export interface UserProfileResponse {
+interface AddressListResponse {
   success: boolean;
-  message: string;
-  data: {
-    user: {
-      _id: string;
-      userName: string;
-      phoneNumber: string;
-      isVerified: boolean;
-      role: string;
-      isBanned: boolean;
-      lastActiveAt: string | null;
-      createdAt: string;
-      updatedAt: string;
-      __v: number;
-    };
-    userAddressInfo: UserAddress[];
-  };
+  data: UserAddress[] | { userAddressInfo: UserAddress[] };
 }
 
-export const getUserAddresses = async (): Promise<UserProfileResponse> => {
-  try {
-    const response = await api.get(`/api/v1/addresses`);
-    return response.data;
-  } catch (error) {
-    console.error('Error fetching user addresses:', error);
-    throw error;
-  }
+export const getUserAddresses = async (): Promise<AddressListResponse> => {
+  const response = await api.get('/api/v1/addresses');
+  return response.data;
 };
