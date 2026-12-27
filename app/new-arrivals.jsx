@@ -36,6 +36,8 @@ export default function NewArrivalsPage() {
         name={item.name}
         price={item.retailUnitPrice}
         image={item.images?.[0]?.url}
+        stockQuantity={item.stockQuantity}
+        onSale={item.onSale}
         isDiscounted={item.isDiscounted}
         discountPercentage={item.discountPercentage}
         tags={item.tags}

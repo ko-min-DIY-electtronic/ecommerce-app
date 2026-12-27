@@ -59,6 +59,7 @@ export default function BannerProducts() {
             image: item.images?.[0]?.url,
             productCode: item.productCode,
             stockQuantity: item.stockQuantity,
+            onSale: item.onSale,
             description: item.description,
             category: item.category,
             isDiscounted: item.isDiscounted,
@@ -121,6 +122,8 @@ export default function BannerProducts() {
         name={item.name}
         price={item.price}
         image={item.image}
+        stockQuantity={item.stockQuantity}
+        onSale={item.onSale}
         isDiscounted={item.isDiscounted}
         discountPercentage={item.discountPercentage}
         tags={item.tags}

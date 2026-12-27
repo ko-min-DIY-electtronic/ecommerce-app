@@ -3,9 +3,13 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import RemoteImage from '../../components/RemoteImage';
 import { router } from 'expo-router';
 import colors from '../../constants/colors';
+import { getAvailabilityNotice } from '../../utils/productAvailability.mjs';
 
-
-function ProductCard({ id, name, price, image, onPress, isDiscounted, discountPercentage, tags }) {
+function ProductCard({
+  id, name, price, image, onPress, isDiscounted, discountPercentage, tags,
+  stockQuantity, onSale,
+}) {
+  const notice = getAvailabilityNotice(stockQuantity, onSale);
   const handlePress = () => {
     if (onPress) {
       onPress(id);
@@ -16,11 +20,27 @@ function ProductCard({ id, name, price, image, onPress, isDiscounted, discountPe
 
   const discountedPrice = isDiscounted && discountPercentage ? price - (price * (discountPercentage / 100)) : price;
 
+  const priceText = 'MMK ' + discountedPrice.toLocaleString();
+  const originalPriceText = isDiscounted && discountPercentage > 0 ? 'MMK ' + price.toLocaleString() : null;
+  const cardLabel = [name, notice?.label, priceText, originalPriceText].filter(Boolean).join(', ');
+
   return (
     <View style={styles.productCard}>
-      <TouchableOpacity style={styles.productCardContent} onPress={handlePress}>
+      <TouchableOpacity
+        style={styles.productCardContent}
+        onPress={handlePress}
+        accessibilityRole="button"
+        accessibilityLabel={cardLabel}
+      >
         <View style={styles.productImageContainer}>
-          <RemoteImage uri={image} style={styles.productImage} accessibilityLabel={name} />
+          <RemoteImage uri={image} style={styles.productImage} />
+          {notice && (
+            <View style={styles.noticeOverlay} pointerEvents="none">
+              <Text style={styles.noticeText} maxFontSizeMultiplier={1.3}>
+                {notice.text}
+              </Text>
+            </View>
+          )}
           {/* {isDiscounted && discountPercentage > 0 && (
             <View style={styles.discountBadge}>
               <Text style={styles.discountText}>-{discountPercentage}%</Text>
@@ -41,9 +61,9 @@ function ProductCard({ id, name, price, image, onPress, isDiscounted, discountPe
             {name}
           </Text>
           <View style={styles.priceContainer}>
-            <Text style={styles.productPrice}>MMK {discountedPrice.toLocaleString()}</Text>
-            {isDiscounted && discountPercentage > 0 && (
-              <Text style={styles.originalPrice}>MMK {price.toLocaleString()}</Text>
+            <Text style={styles.productPrice}>{priceText}</Text>
+            {originalPriceText && (
+              <Text style={styles.originalPrice}>{originalPriceText}</Text>
             )}
           </View>
         </View>
@@ -78,6 +98,19 @@ const styles = StyleSheet.create({
   productImage: {
     width: '100%',
     height: '100%',
+  },
+  noticeOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: 'center',
+  },
+  noticeText: {
+    color: '#BD1018',
+    backgroundColor: 'rgba(255, 255, 255, 0.91)',
+    textAlign: 'center',
+    fontSize: 18,
+    fontWeight: 'bold',
+    lineHeight: 30,
+    paddingVertical: 4,
   },
   discountBadge: {
     position: 'absolute',
