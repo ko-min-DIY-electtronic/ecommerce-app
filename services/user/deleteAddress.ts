@@ -20,7 +20,7 @@ const deleteAddress = async (
       data: response.data.data,
     };
   } catch (error: any) {
-    console.error('Error deleting address:', error);
+    console.warn('Error deleting address');
     return {
       success: false,
       message:

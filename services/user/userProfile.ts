@@ -37,7 +37,7 @@ export const saveUserProfile = async (profile: UserProfile): Promise<void> => {
 
     await setStoredAuthToken(profile.token);
   } catch (error) {
-    console.error('Error saving user profile:', error);
+    console.warn('Error saving user profile');
     throw error;
   }
 };
@@ -63,7 +63,7 @@ export const getUserProfile = async (): Promise<UserProfile | null> => {
 
     return null;
   } catch (error) {
-    console.error('Error getting user profile:', error);
+    console.warn('Error getting user profile');
     return null;
   }
 };
@@ -89,7 +89,7 @@ export const updateUserProfile = async (
       await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(parsed));
     }
   } catch (error) {
-    console.error('Error updating user profile:', error);
+    console.warn('Error updating user profile');
     throw error;
   }
 };

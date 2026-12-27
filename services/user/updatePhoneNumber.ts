@@ -60,7 +60,7 @@ export const updatePhoneNumber = async (
       type: 'info',
       text2: error.response.data.message || 'ဖုန်းနံပါတ် ပြောင်းလဲမှု မအောင်မြင်ပါ',
     })
-    console.error('Error updating phone number:', error);
+    console.warn('Error updating phone number');
     throw error;
   }
 };

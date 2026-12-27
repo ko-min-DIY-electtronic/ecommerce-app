@@ -23,7 +23,7 @@ export const requestPhoneChangeOTP = async (
 
     return response.data;
   } catch (error) {
-    console.error('Error requesting phone change OTP:', error);
+    console.warn('Error requesting phone change OTP');
     throw error;
   }
 };

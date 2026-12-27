@@ -15,7 +15,7 @@ import { useCartStore } from '../store/cartStore';
 import { initializeShopping, useAuthStore, registerUnauthorizedRedirect } from '../store/authStore';
 
 // Keep native splash screen visible until fonts finish loading
-SplashScreen.preventAutoHideAsync().catch(console.error);
+SplashScreen.preventAutoHideAsync().catch(() => console.warn('Splash screen unavailable'));
 
 // --- Configuration Constants ---
 
@@ -127,7 +127,7 @@ export default function RootLayout() {
     // Hide splash screen once fonts are loaded or an error occurs
     if ((fontsLoaded || fontError) && (!directEntry || cartReady)) {
       const timer = setTimeout(() => {
-        SplashScreen.hideAsync().catch(console.error);
+        SplashScreen.hideAsync().catch(() => console.warn('Splash screen unavailable'));
       }, 100);
       return () => clearTimeout(timer);
     }

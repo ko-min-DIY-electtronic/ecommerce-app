@@ -37,7 +37,7 @@ function NativeIndex() {
         const result = await initializeShopping();
         setAuthResult(result);
       } catch (error) {
-        console.error('Error initializing auth in index:', error);
+        console.warn('Error initializing auth in index');
       } finally {
         setIsInitialized(true);
       }

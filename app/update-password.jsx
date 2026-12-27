@@ -57,7 +57,7 @@ export default function UpdatePassword() {
         });
       }
     } catch (error) {
-      console.error('Error verifying password:', error);
+      console.warn('Error verifying password');
       Toast.show({
         type: 'error',
         text1: 'အမှား',

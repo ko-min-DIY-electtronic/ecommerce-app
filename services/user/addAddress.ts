@@ -40,7 +40,7 @@ const addAddress = async (
       data: response.data.data,
     };
   } catch (error: any) {
-    console.error('Error adding address:', error);
+    console.warn('Error adding address');
     return {
       success: false,
       message:

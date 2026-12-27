@@ -22,7 +22,7 @@ export const updatePassword = async (
 
     return response.data;
   } catch (error) {
-    console.error('Error updating password:', error);
+    console.warn('Error updating password');
     throw error;
   }
 };

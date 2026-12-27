@@ -1,12 +1,11 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
   TextInput,
   ScrollView,
-  KeyboardAvoidingView,
   Platform,
-  Alert,
+  AppState,
   StyleSheet,
   ActivityIndicator,
   Image,
@@ -31,15 +30,14 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
-import { io } from 'socket.io-client';
+import { Redirect, router } from 'expo-router';
+import { useIsFocused } from '@react-navigation/native';
+import { useCartStore } from '../store/cartStore';
+import { connectSocket, disconnectSocket, getSocket } from '../services/chat/socket';
+import { startChat } from '../utils/chatSession.mjs';
+import { createRecording } from '../utils/chatRecording.mjs';
 import { getMessages, sendMessage } from '../services/chat/messages';
 import { useAuthStore } from '../store/authStore';
-
-const socket = io.connect('https://api.komindiystore.com', {
-  transports: ['websocket'],
-  secure: true,
-});
 
 const SoundWave = () => {
   const animValues = useRef([
@@ -85,11 +83,14 @@ const SoundWave = () => {
 
 const LoadingImage = ({ source, style, resizeMode, modal = false }) => {
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [source?.uri]);
 
   return (
     <View style={[style, styles.imageLoadingContainer]}>
       <Image
-        source={source}
+        source={failed ? require('../assets/images/komin.jpg') : source}
+        onError={() => setFailed(true)}
         style={[
           style,
           loading ? { position: 'absolute', opacity: 0 } : { opacity: 1 },
@@ -108,20 +109,27 @@ const LoadingImage = ({ source, style, resizeMode, modal = false }) => {
 };
 
 export default function Chat() {
-  // ── State ──────────────────────────────────────────────────────────────
-  const [messages, setMessages] = useState([]);
+  const focused = useIsFocused();
+  const owner = useAuthStore(state => state.user?._id);
+  const session = useCartStore(state => state.session);
+  const ready = useCartStore(state => state.ready && state.owner === owner);
+  if (!focused) return null;
+  if (!owner) return <Redirect href="/auth/login" />;
+  if (!ready) return <ActivityIndicator />;
+  return <Conversation key={session} owner={owner} session={session} />;
+}
+
+function Conversation({ owner, session }) {
   const [input, setInput] = useState('');
-  const [conversationId, setConversationId] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [sending, setSending] = useState(false);
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(true);
-  const [fetchingMore, setFetchingMore] = useState(false);
+  const [state, setState] = useState({ messages: [], page: 0, loading: true });
+  const { messages, page, loading, fetchingMore, sending, failed, online } = state;
+  const chat = useRef(null);
+  const voice = useRef(null);
+  const scrollTimer = useRef(null);
   const [contentHeight, setContentHeight] = useState(0);
   const [selectedMessageId, setSelectedMessageId] = useState(null);
   const [fullViewImage, setFullViewImage] = useState(null);
   const [isModalVisible, setIsModalVisible] = useState(false);
-  const initialLoadComplete = useRef(false);
 
   // ── Voice Recording Setup (expo-audio) ────────────────────────────────
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -132,248 +140,47 @@ export default function Chat() {
   const scaleAnim = useRef(new RNAnimated.Value(1)).current;
   const isCancelled = useRef(false);
   const isMicPressed = useRef(false);
-  const isRecordingStarted = useRef(false);
   const pressTimer = useRef(null);
 
   const scrollViewRef = useRef(null);
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const { user } = useAuthStore();
-
-  // ── Socket connection listeners (on mount) ─────────────────────────────
-  useEffect(() => {
-    socket.on('connect', () => {
-      // console.log('Socket connected:', socket.id);
-    });
-
-    socket.on('disconnect', (reason) => {
-      // console.log('Socket disconnected:', reason);
-    });
-
-    socket.on('connect_error', (err) => {
-      // console.error('Socket connection error:', err.message);
-    });
-
-    // Cleanup on unmount
-    return () => {
-      socket.off('chat:message');
-      socket.off('connect');
-      socket.off('disconnect');
-      socket.off('connect_error');
-    };
+  const send = useCallback(async body => {
+    const target = chat.current;
+    if (!target) return;
+    const result = await target.send(body);
+    if (target !== chat.current) return;
+    if (result === 'sent' && typeof body === 'string') setInput('');
+    if (result === 'failed') Toast.show({ type: 'error', text1: 'စာပို့မရပါ။ ပို့ပြီးသားရှိမရှိ ပြန်စစ်ပါ။' });
   }, []);
 
-  useEffect(() => {
-    AudioModule.requestRecordingPermissionsAsync();
-  }, []);
-
-  // ── Join room & start listening for messages ───────────────────────────
-  const joinAndListen = (convId) => {
-    // console.log('joinAndListen called with:', convId);
-
-    // Remove any previous listener to avoid duplicates
-    socket.off('chat:message');
-
-    // Register the message listener (with duplicate check)
-    socket.on('chat:message', (message) => {
-      // console.log('Incoming message:', message);
-      setMessages((prev) => {
-        // Skip if message already exists in state (avoid duplicate keys)
-        if (prev.some((m) => m._id === message._id)) {
-          return prev;
-        }
-        return [...prev, message];
-      });
-    });
-
-    // Helper to emit join
-    const emitJoin = () => {
-      socket.emit('chat:join', convId);
-      // console.log('Joined conversation:', convId);
-    };
-
-    // If socket is already connected, join immediately
-    // Otherwise, wait for connection first
-    if (socket.connected) {
-      emitJoin();
-    } else {
-      // console.log('Socket not connected yet, waiting to join...');
-      socket.once('connect', () => {
-        emitJoin();
-      });
-    }
+  const handleSendMessage = () => {
+    if (input.trim() && !sending) void send(input.trim());
   };
-
-  // ── Load existing messages on mount ────────────────────────────────────
-  useEffect(() => {
-    loadMessages();
-  }, []);
-
-  const loadMessages = async (pageNum = 1) => {
-    // console.log('loadMessages called for page:', pageNum);
-    try {
-      if (pageNum === 1) setLoading(true);
-      else setFetchingMore(true);
-
-      const response = await getMessages(pageNum, 20);
-      if (response.success) {
-        // console.log(`Page ${pageNum} loaded:`, response.data);
-        const newMessages = response.data.messages.reverse();
-
-        if (newMessages.length === 0) {
-          setHasMore(false);
-        } else {
-          setMessages((prev) => {
-            if (pageNum === 1) return newMessages;
-            // Filter out any duplicates that might have come in via socket
-            const filteredNew = newMessages.filter(
-              (nm) => !prev.some((pm) => pm._id === nm._id),
-            );
-            return [...filteredNew, ...prev];
-          });
-          setPage(pageNum);
-        }
-
-        if (pageNum === 1 && response.data.conversation?._id) {
-          setConversationId(response.data.conversation._id);
-          joinAndListen(response.data.conversation._id);
-        }
-      }
-    } catch (error) {
-      // console.error('Error loading messages:', error);
-      if (pageNum === 1) {
-        Toast.show({
-          type: 'error',
-          text1: 'Error',
-          text2: 'Failed to load messages',
-        });
-      }
-    } finally {
-      setLoading(false);
-      setFetchingMore(false);
-    }
-  };
-
-  const loadMoreMessages = () => {
-    if (!fetchingMore && hasMore) {
-      loadMessages(page + 1);
-    }
-  };
-
-  const handleScroll = (event) => {
-    const { y } = event.nativeEvent.contentOffset;
-    // When y is near 0, user is at the top
-    // Only trigger if initial load is complete to avoid loading page 2 immediately
-    if (
-      y < 50 &&
-      hasMore &&
-      !fetchingMore &&
-      !loading &&
-      initialLoadComplete.current
-    ) {
-      loadMoreMessages();
-    }
-  };
-
-  // ── Send Message Handler (always HTTP POST) ─────────────────────────────
-  const handleSendMessage = useCallback(async () => {
-    const text = input.trim();
-    if (!text || sending) return;
-
-    setInput('');
-    setSending(true);
-
-    try {
-      const response = await sendMessage(text);
-      if (response.success) {
-        if (!conversationId && response.data.conversation?._id) {
-          setConversationId(response.data.conversation._id);
-        }
-      } else {
-        Toast.show({
-          type: 'error',
-          text1: 'Error',
-          text2: 'Failed to send message',
-        });
-      }
-    } catch (error) {
-      // console.error('Error sending message:', error);
-      Toast.show({
-        type: 'error',
-        text1: 'Error',
-        text2: 'Failed to send message',
-      });
-    } finally {
-      setSending(false);
-    }
-  }, [input, sending, conversationId]);
 
   const handlePickImage = async () => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== 'granted') {
-      Toast.show({
-        type: 'error',
-        text1: 'Permission Denied',
-        text2: 'Sorry, we need camera roll permissions to make this work!',
+    const target = chat.current;
+    if (!target || sending) return;
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'], allowsEditing: false, quality: 1,
       });
-      return;
-    }
-
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: false,
-      quality: 1,
-    });
-
-    if (!result.canceled) {
-      const asset = result.assets[0];
-      await handleSendImage(asset);
+      if (target !== chat.current || result.canceled) return;
+      const asset = result.assets?.[0];
+      if (!asset?.uri) throw Error('No image');
+      const data = new FormData();
+      data.append('message', {
+        uri: asset.uri, name: asset.fileName || asset.uri.split('/').pop() || 'image.jpg',
+        type: asset.mimeType || 'image/jpeg',
+      });
+      await send(data);
+    } catch {
+      if (target === chat.current) Toast.show({ type: 'error', text1: 'ပုံရွေးမရပါ။ ပြန်စမ်းပါ။' });
     }
   };
 
-  const handleSendImage = async (asset) => {
-    if (sending) return;
-    setSending(true);
-
-    try {
-      const formData = new FormData();
-
-      const filename = asset.uri.split('/').pop();
-      const match = /\.(\w+)$/.exec(filename || '');
-      const type = match ? `image/${match[1]}` : `image`;
-
-      formData.append('message', {
-        uri: asset.uri,
-        name: filename,
-        type: type,
-      });
-
-      const response = await sendMessage(formData);
-      // console.log("res", response);
-
-      if (response.success) {
-        // console.log('Image sent successfully');
-        if (!conversationId && response.data.conversation?._id) {
-          setConversationId(response.data.conversation._id);
-          setMessages(response.data.messages);
-        }
-      } else {
-        Toast.show({
-          type: 'error',
-          text1: 'Error',
-          text2: 'Failed to send image',
-        });
-      }
-    } catch (error) {
-      // console.error('Error sending image:', error.response);
-      Toast.show({
-        type: 'error',
-        text1: 'Error',
-        text2: 'Failed to send image',
-      });
-    } finally {
-      setSending(false);
-    }
+  const handleScroll = event => {
+    if (event.nativeEvent.contentOffset.y < 50 && !failed && !loading && !fetchingMore) chat.current?.more();
   };
 
   // ── Helper Functions ───────────────────────────────────────────────────
@@ -396,158 +203,70 @@ export default function Chat() {
     return message.senderId?.name || 'Admin';
   };
 
-  useEffect(() => {
-    if (conversationId) {
-      // console.log('conversationId', conversationId);
-      joinAndListen(conversationId);
-    }
-  }, [conversationId]);
-
-  // Auto-scroll logic helper
-  const scrollToBottom = useCallback((animated = true) => {
-    if (scrollViewRef.current) {
-      // Use setImmediate or a small timeout to ensure content is rendered
-      setTimeout(() => {
-        scrollViewRef.current?.scrollToEnd({ animated });
-      }, 100);
-    }
+  const scrollToBottom = useCallback(() => {
+    clearTimeout(scrollTimer.current);
+    scrollTimer.current = setTimeout(() => {
+      scrollViewRef.current?.scrollToEnd({ animated: true });
+    }, 100);
   }, []);
 
-  // ── Voice Recording Handlers ──────────────────────────────────────────
-  const startRecording = async () => {
-    try {
-      const status = await AudioModule.requestRecordingPermissionsAsync();
-      if (!status.granted) {
-        Toast.show({
-          type: 'error',
-          text1: 'Permission Denied',
-          text2: 'Microphone access is required for voice messages.',
+  useLayoutEffect(() => {
+    const active = () => useCartStore.getState().session === session &&
+      useCartStore.getState().owner === owner && useAuthStore.getState().user?._id === owner;
+    const instance = startChat({
+      owner, active, socket: getSocket(), connect: connectSocket, release: disconnectSocket,
+      fetchPage: getMessages, post: sendMessage,
+      update: patch => setState(old => ({ ...old, ...patch })),
+    });
+    chat.current = instance;
+    return () => {
+      chat.current = null;
+      instance.close();
+      clearTimeout(scrollTimer.current);
+    };
+  }, [owner, session]);
+
+  useLayoutEffect(() => {
+    const pulse = RNAnimated.loop(RNAnimated.sequence([
+      RNAnimated.timing(scaleAnim, { toValue: 1.2, duration: 400, useNativeDriver: true }),
+      RNAnimated.timing(scaleAnim, { toValue: 1, duration: 400, useNativeDriver: true }),
+    ]));
+    const capture = createRecording({
+      recorder: audioRecorder,
+      permission: () => AudioModule.requestRecordingPermissionsAsync(),
+      mode: setAudioModeAsync,
+      denied: () => Toast.show({ type: 'error', text1: 'အသံဖမ်းမရပါ။ မိုက်ခရိုဖုန်း ခွင့်ပြုချက်ကို စစ်ပါ။' }),
+      onStart: () => pulse.start(),
+      onStop: () => { pulse.stop(); scaleAnim.setValue(1); },
+      send: uri => {
+        const data = new FormData();
+        data.append('message', {
+          uri: Platform.OS === 'ios' ? uri.replace('file://', '') : uri,
+          name: uri.split('/').pop() || 'voice.m4a', type: 'audio/m4a',
         });
-        return;
-      }
-
-      await setAudioModeAsync({
-        allowsRecording: true,
-        playsInSilentMode: true,
-      });
-
-      // Reset state for new recording
-      isRecordingStarted.current = false;
-      isCancelled.current = false;
-      slideAnim.setValue(0);
-      dxAnim.setValue(0);
-
-      await audioRecorder.prepareToRecordAsync();
-      await audioRecorder.record();
-      isRecordingStarted.current = true;
-
-      // If user released before recording started, stop it now
-      if (!isMicPressed.current) {
-        stopRecording(false);
-        return;
-      }
-
-      // Start pulsing animation
-      RNAnimated.loop(
-        RNAnimated.sequence([
-          RNAnimated.timing(scaleAnim, {
-            toValue: 1.2,
-            duration: 400,
-            useNativeDriver: true,
-          }),
-          RNAnimated.timing(scaleAnim, {
-            toValue: 1.1,
-            duration: 400,
-            useNativeDriver: true,
-          }),
-        ]),
-      ).start();
-    } catch (err) {
-      // console.error('Failed to start recording', err);
-      isRecordingStarted.current = false;
+        void send(data);
+      },
+    });
+    voice.current = capture;
+    const cancel = () => {
+      clearTimeout(pressTimer.current);
       isMicPressed.current = false;
-    }
-  };
-
-  const stopRecording = async (shouldSend = true) => {
-    // If it never started recording, there's nothing to stop
-    if (!isRecordingStarted.current) {
-      return;
-    }
-
-    isRecordingStarted.current = false;
-
-    try {
-      scaleAnim.stopAnimation(() => {
-        RNAnimated.spring(scaleAnim, {
-          toValue: 1,
-          friction: 3,
-          useNativeDriver: true,
-        }).start();
-      });
-
-      const uri = audioRecorder.uri;
-
-      // Wrapping stop in a try-catch to ignore native "stop failed" errors
-      // which often happen if called too quickly after start.
-      try {
-        await audioRecorder.stop();
-      } catch (stopErr) {
-        // console.warn('Native recording stop error (ignoring):', stopErr.message);
-        // If stop fails, we shouldn't send whatever was captured
-        return;
-      }
-
-      // Simple duration check - avoid sending extremely short accidental taps (e.g. < 500ms)
-      const duration = recorderState.durationMillis;
-      const isTooShort = duration < 500;
-
-      if (shouldSend && !isCancelled.current && uri && !isTooShort) {
-        await handleSendAudio(uri);
-      }
-    } catch (err) {
-      // console.error('Failed to stop recording', err);
-    }
-  };
-
-  const handleSendAudio = async (uri) => {
-    if (sending) return;
-    setSending(true);
-
-    try {
-      const formData = new FormData();
-      const filename = uri.split('/').pop();
-
-      formData.append('message', {
-        uri: Platform.OS === 'ios' ? uri.replace('file://', '') : uri,
-        name: filename || 'voice_message.m4a',
-        type: 'audio/m4a',
-      });
-
-      const response = await sendMessage(formData);
-      if (response.success) {
-        if (!conversationId && response.data.conversation?._id) {
-          setConversationId(response.data.conversation._id);
-        }
-      }
-    } catch (error) {
-      // console.error('Error sending audio:', error);
-      Toast.show({
-        type: 'error',
-        text1: 'Error',
-        text2: 'Failed to send voice message',
-      });
-    } finally {
-      setSending(false);
-    }
-  };
-
-  const startRecordingRef = useRef(startRecording);
-  const stopRecordingRef = useRef(stopRecording);
-  useEffect(() => {
-    startRecordingRef.current = startRecording;
-    stopRecordingRef.current = stopRecording;
-  });
+      isCancelled.current = true;
+      void capture.finish(false);
+    };
+    const subscription = AppState.addEventListener('change', value => {
+      if (value === 'background') cancel();
+    });
+    return () => {
+      subscription.remove();
+      voice.current = null;
+      cancel();
+      void capture.close();
+      pulse.stop();
+      dxAnim.stopAnimation();
+      slideAnim.stopAnimation();
+    };
+  }, [audioRecorder, send, scaleAnim, dxAnim, slideAnim]);
 
   const panResponder = useMemo(
     () =>
@@ -557,14 +276,17 @@ export default function Chat() {
         onMoveShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponderCapture: () => true,
         onPanResponderGrant: () => {
+          isCancelled.current = false;
+          slideAnim.setValue(0);
+          dxAnim.setValue(0);
           isMicPressed.current = true;
           // Clear any existing timer
           if (pressTimer.current) clearTimeout(pressTimer.current);
 
           // Delay starting the recording by 200ms to avoid accidental taps
           pressTimer.current = setTimeout(() => {
-            if (isMicPressed.current) {
-              startRecordingRef.current();
+            if (isMicPressed.current && !isCancelled.current) {
+              void voice.current?.start();
             }
           }, 200);
         },
@@ -591,7 +313,7 @@ export default function Chat() {
           }
 
           const shouldSend = gestureState.dx >= -80;
-          stopRecordingRef.current(shouldSend);
+          void voice.current?.finish(shouldSend && !isCancelled.current);
 
           RNAnimated.spring(dxAnim, {
             toValue: 0,
@@ -606,7 +328,7 @@ export default function Chat() {
             clearTimeout(pressTimer.current);
             pressTimer.current = null;
           }
-          stopRecordingRef.current(false);
+          void voice.current?.finish(false);
           RNAnimated.spring(dxAnim, {
             toValue: 0,
             useNativeDriver: true,
@@ -635,13 +357,18 @@ export default function Chat() {
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>Customer Support</Text>
           <View style={styles.statusRow}>
-            <View style={styles.statusDot} />
-            <Text style={styles.statusText}>Online</Text>
+            <View style={[styles.statusDot, !online && { backgroundColor: '#888' }]} />
+            <Text style={styles.statusText}>{online ? 'Online' : 'Offline'}</Text>
           </View>
         </View>
         <View style={styles.headerSpacer} />
       </View>
 
+      {!!failed && (
+        <TouchableOpacity accessibilityRole="button" onPress={() => chat.current?.retry(failed)}>
+          <Text style={{ textAlign: 'center', padding: 12 }}>စာများ ရယူမရပါ။ ပြန်စစ်မယ်</Text>
+        </TouchableOpacity>
+      )}
       {/* Messages */}
       <ScrollView
         ref={scrollViewRef}
@@ -673,9 +400,9 @@ export default function Chat() {
         {loading ? (
           <View style={styles.centerContainer}>
             <ActivityIndicator size="large" color="#3B82F6" />
-            <Text style={styles.loadingText}>Loading messages...</Text>
+            <Text style={styles.loadingText}>စာများ ရယူနေပါတယ်…</Text>
           </View>
-        ) : messages.length === 0 ? (
+        ) : failed && !messages.length ? null : messages.length === 0 ? (
           <View style={styles.centerContainer}>
             <Ionicons name="chatbubbles-outline" size={64} color="#D1D5DB" />
             <Text style={styles.emptyTitle}>Start a Conversation</Text>

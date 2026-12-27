@@ -49,7 +49,7 @@ export default function UpdateUsername() {
         ;
       }
     } catch (error) {
-      console.error('Error updating username:', error);
+      console.warn('Error updating username');
 
     } finally {
       setLoading(false);

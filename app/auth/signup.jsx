@@ -79,7 +79,7 @@ export default function SignupScreen() {
             await sendMessage('Join the chat');
             // console.log('Welcome message sent successfully');
           } catch (chatError) {
-            console.error('Failed to send welcome message:', chatError);
+            console.warn('Failed to send welcome message');
             // Don't block signup flow if chat message fails
           }
 
@@ -97,7 +97,7 @@ export default function SignupScreen() {
         );
       }
     } catch (error) {
-      console.error('Signup error:', error);
+      console.warn('Signup error');
       showError('စနစ်အမှားတစ်ခုဖြစ်ပွားခဲ့သည်။ ပြန်လည်ကြိုးစားပါ။');
     } finally {
       setIsLoading(false);
@@ -106,13 +106,13 @@ export default function SignupScreen() {
 
   const handleTermsPress = () => {
     Linking.openURL('https://komindiystore.com/terms-and-conditions').catch(
-      (err) => console.error('Failed to open URL:', err),
+      (err) => console.warn('Failed to open URL'),
     );
   };
 
   const handlePoliciesPress = () => {
     Linking.openURL('https://komindiystore.com/privacy-policy').catch((err) =>
-      console.error('Failed to open URL:', err),
+      console.warn('Failed to open URL'),
     );
   };
 

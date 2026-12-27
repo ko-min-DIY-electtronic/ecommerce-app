@@ -99,7 +99,7 @@ export default function NewPassword() {
         });
       }
     } catch (error) {
-      console.error('Error updating password:', error);
+      console.warn('Error updating password');
       Toast.show({
         type: 'error',
         text1: 'အမှား',

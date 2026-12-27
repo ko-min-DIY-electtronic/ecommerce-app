@@ -59,13 +59,18 @@ api.interceptors.response.use(
       !isExemptAuthRequest &&
       !isHandlingUnauthorized
     ) {
+      // A late response from an old login must not sign out the current account.
+      const token = await getStoredAuthToken().catch(() => null);
+      if (!token || isHandlingUnauthorized || error.config?.headers?.Authorization !== 'Bearer ' + token) {
+        return Promise.reject(error);
+      }
       isHandlingUnauthorized = true;
       try {
         if (unauthorizedHandler) {
           await unauthorizedHandler();
         }
       } catch (handlerError) {
-        console.error('Error handling 401 unauthorized:', handlerError);
+        console.warn('Error handling 401 unauthorized');
       } finally {
         isHandlingUnauthorized = false;
       }

@@ -76,7 +76,7 @@ export default function AddAddress() {
         setTownships(townshipsByCity);
       }
     } catch (error) {
-      console.error('Error fetching deliveries:', error);
+      console.warn('Error fetching deliveries');
       setDeliveryError(error.message);
       Toast.show({
         type: 'error',
@@ -207,7 +207,7 @@ export default function AddAddress() {
         }
       }
     } catch (error) {
-      console.error('Error saving address:', error);
+      console.warn('Error saving address');
       Toast.show({
         type: 'error',
         text1: 'အမှား',

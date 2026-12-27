@@ -50,7 +50,7 @@ export default function Address() {
                 );
               }
             } catch (error) {
-              console.error('Error deleting address:', error);
+              console.warn('Error deleting address');
               Alert.alert('အမှား', 'လိပ်စာဖျက်ရာတွင်အမှားတစ်ခုဖြစ်ပွားခဲ့သည်');
             } finally {
               setDeletingAddressId(null);

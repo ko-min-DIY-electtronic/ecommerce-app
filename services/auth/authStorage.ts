@@ -35,7 +35,7 @@ export const readLegacyUserProfile =
       }
       return null;
     } catch (error) {
-      console.error('Error reading legacy user profile:', error);
+      console.warn('Error reading legacy user profile');
       return null;
     }
   };
@@ -44,7 +44,7 @@ export const clearLegacyUserProfile = async (): Promise<void> => {
   try {
     await AsyncStorage.removeItem(LEGACY_USER_PROFILE_KEY);
   } catch (error) {
-    console.error('Error clearing legacy user profile:', error);
+    console.warn('Error clearing legacy user profile');
   }
 };
 
@@ -53,7 +53,7 @@ const getNativeSecureToken = async (): Promise<string | null> => {
     return await SecureStore.getItemAsync(AUTH_TOKEN_KEY);
   } catch (error) {
     // Recover cleanly if Keystore/Keychain entry was corrupted (e.g. after backup restore)
-    console.error('Error reading from SecureStore, resetting entry:', error);
+    console.warn('Error reading from SecureStore, resetting entry');
     try {
       await SecureStore.deleteItemAsync(AUTH_TOKEN_KEY);
     } catch {
@@ -95,7 +95,7 @@ export const getStoredAuthToken = async (): Promise<string | null> => {
 
     return null;
   } catch (error) {
-    console.error('Error getting stored auth token:', error);
+    console.warn('Error getting stored auth token');
     return null;
   }
 };
@@ -120,12 +120,12 @@ export const clearStoredAuthToken = async (): Promise<void> => {
       try {
         await SecureStore.deleteItemAsync(AUTH_TOKEN_KEY);
       } catch (secureError) {
-        console.error('Error deleting token from SecureStore:', secureError);
+        console.warn('Error deleting token from SecureStore');
       }
     }
     await AsyncStorage.multiRemove([AUTH_TOKEN_KEY, LEGACY_USER_PROFILE_KEY]);
   } catch (error) {
-    console.error('Error clearing stored auth token:', error);
+    console.warn('Error clearing stored auth token');
     throw error;
   }
 };

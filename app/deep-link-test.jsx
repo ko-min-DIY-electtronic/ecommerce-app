@@ -1,3 +1,4 @@
+import { Redirect } from 'expo-router';
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import {
@@ -8,6 +9,10 @@ import {
 } from '../services/utils/deepLinkUtils';
 
 export default function DeepLinkTest() {
+  return __DEV__ ? <TestScreen /> : <Redirect href="/" />;
+}
+
+function TestScreen() {
   const [isTesting, setIsTesting] = useState(false);
 
   const testDeepLink = async (link, description) => {

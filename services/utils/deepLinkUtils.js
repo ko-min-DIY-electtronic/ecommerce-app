@@ -40,7 +40,7 @@ export const testDeepLinkSupport = async () => {
     );
     return supported;
   } catch (error) {
-    console.error('Error testing deep link support:', error);
+    console.warn('Error testing deep link support');
     return false;
   }
 };
@@ -61,7 +61,7 @@ export const openDeepLink = async (url) => {
       return false;
     }
   } catch (error) {
-    console.error('Error opening deep link:', error);
+    console.warn('Error opening deep link');
     return false;
   }
 };

@@ -60,6 +60,7 @@ export const useAuthStore = create<AuthState>()(
       isHydrated: false,
       setHasHydrated: (hydrated: boolean) => set({ isHydrated: hydrated }),
       login: async (user, token) => {
+        disconnectSocket();
         const generation = ++authGeneration;
         try {
           await setStoredAuthToken(token);
@@ -92,12 +93,11 @@ export const useAuthStore = create<AuthState>()(
         try {
           await Promise.all([clearStoredAuthToken(), cleared, checkout]);
         } catch (error) {
-          console.error('Error clearing stored auth token:', error);
-        } finally {
-          disconnectSocket();
+          console.warn('Error clearing stored auth token');
         }
       },
       continueAsGuest: () => {
+        disconnectSocket();
         if (useCartStore.getState().owner) {
           void resetCartSession();
           void switchCheckout(null);
@@ -170,7 +170,7 @@ export const useAuthStore = create<AuthState>()(
 
           return { authenticated: false, reason: 'offline_cached' };
         } catch (error) {
-          console.error('Error initializing auth:', error);
+          console.warn('Error initializing auth');
           const currentUser = get().user;
           return {
             authenticated: Boolean(currentUser),

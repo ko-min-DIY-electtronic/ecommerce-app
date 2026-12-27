@@ -48,7 +48,7 @@ export const updateUsername = async (
       text2: error.response.data.message || 'နာမည် ပြောင်းလဲမှု မအောင်မြင်ပါ',
 
     })
-    console.error('Error updating username:', error);
+    console.warn('Error updating username');
     throw error;
   }
 };

@@ -37,7 +37,7 @@ const updateAddress = async (
       data: response.data.data,
     };
   } catch (error: any) {
-    console.error('Error updating address:', error);
+    console.warn('Error updating address');
     return {
       success: false,
       message:
