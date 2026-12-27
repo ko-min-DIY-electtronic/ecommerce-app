@@ -1,9 +1,9 @@
-import React, { useEffect, useCallback, useMemo } from 'react';
+import React, { useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
+  FlatList,
   ActivityIndicator,
   TouchableOpacity,
 } from 'react-native';
@@ -29,13 +29,12 @@ const CategoryItem = ({ name, slug }) => {
 
 // --- Main Component ---
 
-export default function CategoriesSection({ refreshTrigger, onLoadingChange }) {
+export default function CategoriesSection() {
   // Use TanStack Query for categories fetching
   const {
     data: categories,
     isLoading,
     isError,
-    refetch,
   } = useQuery({
     queryKey: ['all-categories'],
     queryFn: async () => {
@@ -55,25 +54,7 @@ export default function CategoriesSection({ refreshTrigger, onLoadingChange }) {
     staleTime: 10 * 60 * 1000, // 10 minutes
   });
 
-  // Notify parent of loading state changes
-  useEffect(() => {
-    if (onLoadingChange) {
-      onLoadingChange(isLoading);
-    }
-  }, [isLoading, onLoadingChange]);
-
-  // Handle manual refresh trigger
-  useEffect(() => {
-    if (refreshTrigger) {
-      refetch();
-    }
-  }, [refreshTrigger, refetch]);
-
-  const showContent = useMemo(() => {
-    return !isLoading && categories && categories.length > 0;
-  }, [isLoading, categories]);
-
-  if (!showContent && !isLoading) return null;
+  if (!isLoading && !categories?.length) return null;
 
   if (isError) {
     return null;
@@ -91,23 +72,24 @@ export default function CategoriesSection({ refreshTrigger, onLoadingChange }) {
         />
       </View>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.categoriesScrollContainer}
-        style={styles.categoriesScrollView}
-      >
-        {isLoading ? (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="small" color={colors.white} />
-            <Text style={styles.loadingText}>ခနစောင့်ပါ...</Text>
-          </View>
-        ) : (
-          categories.map((item) => (
-            <CategoryItem key={item.id} name={item.name} slug={item.slug} />
-          ))
-        )}
-      </ScrollView>
+      {isLoading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="small" color={colors.white} />
+          <Text style={styles.loadingText}>ခနစောင့်ပါ...</Text>
+        </View>
+      ) : (
+        <FlatList
+          horizontal
+          data={categories}
+          keyExtractor={(item) => item.slug}
+          renderItem={({ item }) => <CategoryItem name={item.name} slug={item.slug} />}
+          initialNumToRender={4}
+          windowSize={3}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.categoriesScrollContainer}
+          style={styles.categoriesScrollView}
+        />
+      )}
     </View>
   );
 }
@@ -134,10 +116,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   categoriesScrollView: {
-    paddingLeft: 20,
+    flexGrow: 0,
   },
   categoriesScrollContainer: {
-    paddingRight: 20,
+    paddingHorizontal: 20,
     gap: 12,
   },
   categoryButton: {

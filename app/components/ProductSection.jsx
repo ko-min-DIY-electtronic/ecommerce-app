@@ -1,9 +1,9 @@
-import React, { useEffect, useCallback, useMemo } from 'react';
+import React, { useEffect } from 'react';
 import {
     View,
     Text,
     StyleSheet,
-    ScrollView,
+    FlatList,
     ActivityIndicator,
     Dimensions,
 } from 'react-native';
@@ -16,6 +16,29 @@ import colors from '../../constants/colors';
 // --- Constants ---
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const DISPLAY_LIMIT = 50;
+
+const openProduct = (productCode) => {
+    router.push({ pathname: '/product/[id]', params: { id: productCode } });
+};
+
+const productKey = (product) => String(product._id ?? product.productCode);
+
+function renderProduct({ item }) {
+    return (
+        <View style={styles.productWrapper}>
+            <ProductCard
+                id={item.productCode}
+                name={item.name}
+                price={item.retailUnitPrice}
+                image={item.images?.[0]?.url}
+                isDiscounted={item.isDiscounted}
+                discountPercentage={item.discountPercentage}
+                tags={item.tags}
+                onPress={openProduct}
+            />
+        </View>
+    );
+}
 
 // --- Main Component ---
 
@@ -31,7 +54,6 @@ export default function ProductSection({
     const {
         data: products,
         isLoading,
-        isError,
         refetch,
     } = useQuery({
         queryKey,
@@ -59,17 +81,8 @@ export default function ProductSection({
         }
     }, [refreshTrigger, refetch]);
 
-    const handleProductPress = useCallback((productCode) => {
-        router.push(`/product/${productCode}`);
-    }, []);
-
-    const showContent = useMemo(() => {
-        return !isLoading && products && products.length > 0;
-    }, [isLoading, products]);
-
-    // Hide section if either there is an error or no content exists when not loading/refreshing
-    if (!showContent && !isLoading && !refreshTrigger) return null;
-    if (isError && !products) return null;
+    // Hide empty sections after loading.
+    if (!isLoading && !products?.length) return null;
 
     return (
         <View style={styles.section}>
@@ -93,29 +106,20 @@ export default function ProductSection({
                     <Text style={styles.loadingText}>ခနစောင့်ပါ...</Text>
                 </View>
             ) : (
-                <ScrollView
+                <FlatList
                     horizontal
+                    data={products}
+                    renderItem={renderProduct}
+                    keyExtractor={productKey}
+                    initialNumToRender={4}
+                    maxToRenderPerBatch={4}
+                    windowSize={3}
                     showsHorizontalScrollIndicator={false}
                     contentContainerStyle={styles.productsScrollContainer}
                     style={styles.productsScrollView}
                     decelerationRate="fast"
                     snapToAlignment="start"
-                >
-                    {products?.map((product) => (
-                        <View key={product._id} style={styles.productWrapper}>
-                            <ProductCard
-                                id={product._id}
-                                name={product.name}
-                                price={product.retailUnitPrice}
-                                image={product.images?.[0]?.url}
-                                isDiscounted={product.isDiscounted}
-                                discountPercentage={product.discountPercentage}
-                                tags={product.tags}
-                                onPress={() => handleProductPress(product.productCode)}
-                            />
-                        </View>
-                    ))}
-                </ScrollView>
+                />
             )}
         </View>
     );
@@ -144,10 +148,10 @@ const styles = StyleSheet.create({
         textShadowRadius: 0.5,
     },
     productsScrollView: {
-        paddingLeft: 20,
+        flexGrow: 0,
     },
     productsScrollContainer: {
-        paddingRight: 20,
+        paddingHorizontal: 20,
         gap: 16,
     },
     productWrapper: {

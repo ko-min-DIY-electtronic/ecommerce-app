@@ -1,10 +1,10 @@
-import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
   Pressable,
   StyleSheet,
-  ScrollView,
+  FlatList,
   Dimensions,
   ActivityIndicator,
 } from 'react-native';
@@ -36,7 +36,7 @@ const resolveBannerImage = (banner) => {
 
 // --- Sub-components ---
 
-const BannerItem = ({ banner, index }) => {
+const BannerItem = ({ banner }) => {
   // const handleBannerPress = useCallback(() => {
   //   if (banner.stockIds?.[0]?.productCode) {
   //     router.push(`/product/${banner.stockIds[0].productCode}`);
@@ -84,11 +84,16 @@ const BannerItem = ({ banner, index }) => {
 
 // --- Main Component ---
 
-export default function PromotionalBanner({ refreshTrigger }) {
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const scrollViewRef = useRef(null);
+const renderBanner = ({ item }) => <BannerItem banner={item} />;
+const bannerKey = (item) => item._id;
+const bannerLayout = (_, index) => ({
+  length: BANNER_WIDTH, offset: BANNER_WIDTH * index, index,
+});
 
-  const { data: banners, isLoading, error, refetch } = useQuery({
+export default function PromotionalBanner() {
+  const [currentIndex, setCurrentIndex] = useState(0);
+
+  const { data: banners, isLoading, error } = useQuery({
     queryKey: ['banners'],
     queryFn: async () => {
       const result = await handleGetBanners();
@@ -99,10 +104,6 @@ export default function PromotionalBanner({ refreshTrigger }) {
     },
     staleTime: 5 * 60 * 1000,
   });
-
-  useEffect(() => {
-    if (refreshTrigger) refetch();
-  }, [refreshTrigger, refetch]);
 
   const displayBanners = useMemo(() => {
     if (error || !banners || banners.length === 0) return [DUMMY_BANNER];
@@ -116,7 +117,7 @@ export default function PromotionalBanner({ refreshTrigger }) {
     setCurrentIndex(index);
   }, []);
 
-  if (isLoading && !refreshTrigger) {
+  if (isLoading) {
     return (
       <View style={styles.container}>
         <View style={styles.loadingContainer}>
@@ -128,19 +129,20 @@ export default function PromotionalBanner({ refreshTrigger }) {
 
   return (
     <View style={styles.container}>
-      <ScrollView
-        ref={scrollViewRef}
+      <FlatList
         horizontal
         pagingEnabled
+        data={displayBanners}
+        keyExtractor={bannerKey}
+        renderItem={renderBanner}
+        getItemLayout={bannerLayout}
+        initialNumToRender={2}
+        maxToRenderPerBatch={2}
+        windowSize={3}
         showsHorizontalScrollIndicator={false}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
+        onMomentumScrollEnd={onScroll}
         style={styles.scrollView}
-      >
-        {displayBanners.map((banner, index) => (
-          <BannerItem key={banner._id || index} banner={banner} index={index} />
-        ))}
-      </ScrollView>
+      />
 
       {displayBanners.length > 1 && (
         <View style={styles.bannerDots}>

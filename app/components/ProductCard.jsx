@@ -1,10 +1,11 @@
+import { memo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import RemoteImage from '../../components/RemoteImage';
 import { router } from 'expo-router';
 import colors from '../../constants/colors';
 
 
-export default function ProductCard({ id, name, price, image, onPress, isDiscounted, discountPercentage, tags }) {
+function ProductCard({ id, name, price, image, onPress, isDiscounted, discountPercentage, tags }) {
   const handlePress = () => {
     if (onPress) {
       onPress(id);
@@ -53,6 +54,8 @@ export default function ProductCard({ id, name, price, image, onPress, isDiscoun
     </View>
   );
 }
+
+export default memo(ProductCard);
 
 const styles = StyleSheet.create({
   productCard: {
