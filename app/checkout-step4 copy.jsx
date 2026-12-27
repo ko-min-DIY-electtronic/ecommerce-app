@@ -11,15 +11,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useCartStore } from '../store/cartStore';
-import { useCheckoutStore } from '../store/checkoutStore';
+import { finishOrder, useCheckoutStore } from '../store/checkoutStore';
 import { useAuthStore } from '../store/authStore';
 import { getDeliveryZone } from '../services/delivery/getDeliveryZone';
 import { createOrder } from '../services/order/createOrder';
 
 export default function CheckoutStep4() {
   const router = useRouter();
-  const { items, getTotalPrice, clearCart } = useCartStore();
-  const { checkoutData, completeCheckout, clearCheckoutData, setAddressInfo } =
+  const { items, getTotalPrice } = useCartStore();
+  const { checkoutData, setAddressInfo } =
     useCheckoutStore();
   const { user } = useAuthStore();
   const [isCreatingOrder, setIsCreatingOrder] = useState(false);
@@ -44,7 +44,8 @@ export default function CheckoutStep4() {
         }));
 
   const handleCreateOrder = async () => {
-    if (!user) {
+    const { session, owner } = useCartStore.getState();
+    if (!user || !owner || owner !== user._id) {
       Alert.alert('Error', 'User not authenticated');
       return;
     }
@@ -142,14 +143,16 @@ export default function CheckoutStep4() {
 
       // console.log('Order data:', orderData);
 
+      if (session !== useCartStore.getState().session) return;
       const response = await createOrder(orderData);
-
-      // console.log('Order created successfully:', response);
-
-      // Clear cart items and checkout data first
-      clearCart();
-      clearCheckoutData();
-      completeCheckout();
+      if (session !== useCartStore.getState().session) return;
+      if (!response.success || !response.data?.orderId) throw new Error('Order was not accepted');
+      useCheckoutStore.getState().setOrderResponse(response.data, checkoutData.cartRevision);
+      if (paymentInfo.selectedMethod === 'k-pay') {
+        router.replace('/payment_result');
+        return;
+      }
+      if (!finishOrder(response.data.orderId, session)) return;
 
       // Navigate to success page (replace the loading page)
       router.replace('/order-success');

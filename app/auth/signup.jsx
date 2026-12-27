@@ -65,7 +65,7 @@ export default function SignupScreen() {
         if (token && user) {
           // Store token and user in auth store
           const userData = {
-            _id: user._id || '',
+            _id: user._id || user.id || '',
             userName: user.userName,
             phoneNumber: user.phoneNumber,
             isVerified: user.isVerified || false,

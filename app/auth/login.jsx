@@ -59,7 +59,7 @@ export default function LoginScreen() {
 
         await login(
           {
-            _id: loginUser._id,
+            _id: loginUser._id || loginUser.id,
             userName: loginUser.userName,
             phoneNumber: loginUser.phoneNumber,
             isVerified: loginUser.isVerified,

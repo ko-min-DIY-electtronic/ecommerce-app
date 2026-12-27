@@ -1,3 +1,4 @@
+import { useCartStore } from './cartStore';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -84,6 +85,7 @@ export interface CheckoutData {
   addressInfo: AddressInfo | null;
 
   // Step 2 Data
+  cartRevision?: number;
   orderItems: OrderItem[];
   orderSummary: OrderSummary | null;
 
@@ -91,6 +93,7 @@ export interface CheckoutData {
   paymentInfo: PaymentInfo | null;
 
   // Step 4 Data
+  orderRevision?: number;
   orderResponse: OrderResponse | null;
   isCompleted: boolean;
 }
@@ -113,7 +116,7 @@ interface CheckoutState {
 
   // Step 4 Actions
   createOrder: (orderData: any) => Promise<CreateOrderResponse>;
-  setOrderResponse: (orderResponse: OrderResponse) => void;
+  setOrderResponse: (orderResponse: OrderResponse, revision?: number) => void;
   completeCheckout: () => void;
   clearCheckoutData: () => void;
 
@@ -130,6 +133,13 @@ const initialCheckoutData: CheckoutData = {
   orderResponse: null,
   isCompleted: false,
 };
+
+// Checkout contains personal fields. Keep it separate from cart storage and
+// never hydrate a different account's draft, even on a direct payment link.
+let checkoutOwner: string | null = null;
+let checkoutSession = 0;
+const checkoutKey = (owner: string) => 'checkout-storage:' + owner;
+const checkoutStorage = createJSONStorage<Pick<CheckoutState, 'checkoutData'>>(() => AsyncStorage)!;
 
 export const useCheckoutStore = create<CheckoutState>()(
   persist(
@@ -159,6 +169,7 @@ export const useCheckoutStore = create<CheckoutState>()(
           checkoutData: {
             ...state.checkoutData,
             orderItems,
+            cartRevision: useCartStore.getState().revision,
           },
         })),
 
@@ -233,11 +244,12 @@ export const useCheckoutStore = create<CheckoutState>()(
         }
       },
 
-      setOrderResponse: (orderResponse: OrderResponse) =>
+      setOrderResponse: (orderResponse: OrderResponse, orderRevision) =>
         set((state) => ({
           checkoutData: {
             ...state.checkoutData,
             orderResponse,
+            orderRevision,
           },
         })),
 
@@ -282,12 +294,89 @@ export const useCheckoutStore = create<CheckoutState>()(
     }),
     {
       name: 'checkout-storage',
-      storage: createJSONStorage(() => AsyncStorage),
-      onRehydrateStorage: () => (state) => {
-        if (state) {
-          console.log('Checkout state rehydrated');
-        }
+      skipHydration: true,
+      partialize: ({ checkoutData }) => {
+        // Only the order reference is needed when returning from a payment app.
+        const order = checkoutData.orderResponse;
+        const orderResponse = order && {
+          orderId: order.orderId, totalAmount: order.totalAmount, status: order.status,
+        } as OrderResponse;
+        return { checkoutData: { ...checkoutData, orderResponse } };
+      },
+      storage: {
+        ...checkoutStorage,
+        setItem: (_key, value) => {
+          if (checkoutOwner) return checkoutStorage.setItem(checkoutKey(checkoutOwner), value);
+        },
       },
     }
   )
 );
+
+// Clear the view immediately on logout. A pending payment still belongs to
+// its original account and must survive a browser round trip or re-login.
+export async function switchCheckout(owner: string | null, legacySession = false) {
+  const session = ++checkoutSession;
+  const previousOwner = checkoutOwner;
+  const previousOrder = useCheckoutStore.getState().checkoutData.orderResponse;
+  checkoutOwner = null;
+  useCheckoutStore.setState({ checkoutData: initialCheckoutData });
+  try {
+    if (previousOwner && previousOwner !== owner) {
+      // Drop the signed-out user's draft and retain only the pending order reference.
+      if (previousOrder?.orderId) {
+        const orderResponse = {
+          orderId: previousOrder.orderId, totalAmount: previousOrder.totalAmount,
+        } as OrderResponse;
+        await checkoutStorage.setItem(checkoutKey(previousOwner), {
+          state: { checkoutData: { ...initialCheckoutData, orderResponse } }, version: 0,
+        });
+      } else {
+        await checkoutStorage.removeItem(checkoutKey(previousOwner));
+      }
+    }
+    if (!owner || session !== checkoutSession) return;
+    const saved = await checkoutStorage.getItem(checkoutKey(owner));
+    let data = saved?.state?.checkoutData;
+    if (!data && legacySession) {
+      // Pre-upgrade checkouts have no owner. Only recover the order reference
+      // for status lookup, never import an unscoped address or payment draft.
+      const legacy = await checkoutStorage.getItem('checkout-storage');
+      const order = legacy?.state?.checkoutData?.orderResponse;
+      if (order?.orderId) {
+        data = { ...initialCheckoutData, orderResponse: { orderId: order.orderId } as OrderResponse };
+      }
+    }
+    if (session !== checkoutSession) return;
+    checkoutOwner = owner;
+    if (data && Array.isArray(data.orderItems)) {
+      useCheckoutStore.setState({ checkoutData: data });
+    }
+    if (legacySession) await AsyncStorage.removeItem('checkout-storage');
+  } catch {
+    if (session === checkoutSession) checkoutOwner = owner;
+    console.warn('Could not restore checkout');
+  }
+}
+
+// Call only after the current order is accepted (or KBZPay confirms it).
+// Opening a success route, by itself, is not an order confirmation.
+export function finishOrder(orderId: string, session: number) {
+  const cart = useCartStore.getState();
+  const checkout = useCheckoutStore.getState();
+  const { orderResponse, orderRevision } = checkout.checkoutData;
+  if (!orderId || !cart.owner || cart.owner !== checkoutOwner || session !== cart.session
+    || orderId !== orderResponse?.orderId) return false;
+  if (orderRevision === cart.revision) cart.clearCart();
+  if (checkout.checkoutData.cartRevision !== undefined &&
+      checkout.checkoutData.cartRevision !== orderRevision) {
+    // A later checkout has already replaced the draft.
+    useCheckoutStore.setState({
+      checkoutData: { ...checkout.checkoutData, orderResponse: null, orderRevision: undefined },
+    });
+    return true;
+  }
+  checkout.clearCheckoutData();
+  checkout.completeCheckout();
+  return true;
+}

@@ -83,11 +83,13 @@ export default function ProductDetail() {
 
   const handleBuyProduct = async () => {
     if (quantity > 0 && product && !buying) {
+      const session = useCartStore.getState().session;
       setBuying(true);
       try {
         // Simulate a brief delay to show the loading modal
         await new Promise((resolve) => setTimeout(resolve, 100));
 
+        if (session !== useCartStore.getState().session) return;
         if (existingCartItem) {
           updateQuantity(existingCartItem.id, quantity);
         } else {

@@ -10,6 +10,8 @@ import {
 } from '../services/auth/authStorage';
 import { validateToken } from '../services/auth/validateToken';
 import { registerUnauthorizedHandler } from '../services/api';
+import { claimCart, resetCartSession, restoreCart, useCartStore } from './cartStore';
+import { switchCheckout } from './checkoutStore';
 import { disconnectSocket } from '../services/chat/socket';
 
 export interface AuthUser {
@@ -41,6 +43,7 @@ interface AuthState {
   setPasswordChangeToken: (token: string | null) => void;
 }
 
+let authGeneration = 0;
 let unauthorizedRedirectHandler: (() => void) | null = null;
 
 export const registerUnauthorizedRedirect = (handler: (() => void) | null) => {
@@ -57,37 +60,57 @@ export const useAuthStore = create<AuthState>()(
       isHydrated: false,
       setHasHydrated: (hydrated: boolean) => set({ isHydrated: hydrated }),
       login: async (user, token) => {
+        const generation = ++authGeneration;
         try {
           await setStoredAuthToken(token);
+          if (generation !== authGeneration) throw new Error('Session changed');
+          // Signup and OTP can return a profile without an ID. Use the existing
+          // token validation response before assigning any guest items.
+          if (!user?._id?.trim()) {
+            const result = await validateToken();
+            if (generation !== authGeneration) throw new Error('Session changed');
+            const id = result.status === 'valid' && (result.data?.userId || result.data?.user?.id);
+            if (!id || !id.trim()) {
+              await clearStoredAuthToken();
+              throw new Error('Could not verify account ID');
+            }
+            user = { ...user, _id: id };
+          }
+          await Promise.all([claimCart(user._id), switchCheckout(user._id)]);
+          if (generation !== authGeneration) throw new Error('Session changed');
           set({ isAuthenticated: true, user, token });
         } catch (error) {
-          console.error('Error saving auth session:', error);
+          console.warn('Could not establish the account session');
           throw error;
         }
       },
       logout: async () => {
+        ++authGeneration;
+        const cleared = resetCartSession();
+        const checkout = switchCheckout(null);
+        get().continueAsGuest();
         try {
-          await clearStoredAuthToken();
+          await Promise.all([clearStoredAuthToken(), cleared, checkout]);
         } catch (error) {
           console.error('Error clearing stored auth token:', error);
         } finally {
           disconnectSocket();
-          set({
-            isAuthenticated: false,
-            user: null,
-            token: null,
-            passwordChangeToken: null,
-          });
         }
       },
-      continueAsGuest: () =>
+      continueAsGuest: () => {
+        if (useCartStore.getState().owner) {
+          void resetCartSession();
+          void switchCheckout(null);
+        }
         set({
           isAuthenticated: false,
           user: null,
           token: null,
           passwordChangeToken: null,
-        }),
+        });
+      },
       initializeAuth: async () => {
+        const generation = authGeneration;
         try {
           const token = await getStoredAuthToken();
           let currentUser = get().user;
@@ -99,6 +122,7 @@ export const useAuthStore = create<AuthState>()(
             }
           }
 
+          if (generation !== authGeneration) return { authenticated: false, reason: 'guest' };
           if (!token) {
             get().continueAsGuest();
             return { authenticated: false, reason: 'guest' };
@@ -106,8 +130,18 @@ export const useAuthStore = create<AuthState>()(
 
           const validation = await validateToken();
 
+          if (generation !== authGeneration) return { authenticated: false, reason: 'guest' };
           if (validation.status === 'valid') {
+            const validatedId = validation.data?.userId ?? validation.data?.user?.id;
+            if (validatedId && currentUser?._id && validatedId !== currentUser._id) {
+              await get().logout();
+              return { authenticated: false, reason: 'expired' };
+            }
+            if (validatedId && currentUser && !currentUser._id) {
+              currentUser = { ...currentUser, _id: validatedId };
+            }
             await clearLegacyUserProfile();
+            if (generation !== authGeneration) return { authenticated: false, reason: 'guest' };
             set({
               isAuthenticated: Boolean(currentUser),
               user: currentUser,
@@ -189,7 +223,20 @@ export const useAuthStore = create<AuthState>()(
   )
 );
 
+// Also used on cold launches straight into a product or payment route.
+export async function initializeShopping(): Promise<InitializeAuthResult> {
+  const generation = authGeneration;
+  const result = await useAuthStore.getState().initializeAuth();
+  if (generation !== authGeneration) return result;
+  const user = useAuthStore.getState().user;
+  const owner = result.authenticated && user?._id?.trim() ? user._id : null;
+  await Promise.all([restoreCart(owner), switchCheckout(owner, result.reason === 'valid')]);
+  return result;
+}
+
 registerUnauthorizedHandler(async () => {
+  // A guest request receiving 401 does not expire a signed-in session.
+  if (!useAuthStore.getState().isAuthenticated && !useCartStore.getState().owner) return;
   await useAuthStore.getState().logout();
   unauthorizedRedirectHandler?.();
 });

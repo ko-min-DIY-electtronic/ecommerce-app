@@ -13,7 +13,6 @@ import * as SMS from 'expo-sms';
 import { useAuthStore } from '../../store/authStore';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import handleVerifyOTP from '../../services/auth/vertifyOTP';
-import { saveUserProfile } from '../../services/user/userProfile';
 import Toast from 'react-native-toast-message';
 
 export default function OTPScreen() {
@@ -87,14 +86,14 @@ export default function OTPScreen() {
           return;
         }
 
-        // Save user profile to AsyncStorage
-        await saveUserProfile(response.data.data);
-
-        // Update auth store
-        login({
-          name: response.data.data.user.userName,
-          phoneNumber: response.data.data.user.phoneNumber,
-        });
+        const { user, token } = response.data.data;
+        await login({
+          _id: user._id || user.id,
+          userName: user.userName,
+          phoneNumber: user.phoneNumber,
+          isVerified: user.isVerified,
+          role: user.role,
+        }, token);
 
         Toast.show({
           type: 'success',

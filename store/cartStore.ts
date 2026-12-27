@@ -1,4 +1,6 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
+import { cartItem, createCartStorage, unitPrice } from '../utils/cartStorage.mjs';
 
 export interface WholesaleTier {
   wholeSaleQuantity: number;
@@ -8,127 +10,106 @@ export interface WholesaleTier {
 
 export interface CartItem {
   id: number | string;
+  productCode: string;
+  unitWeight: number;
   name: string;
   price: number;
   image: string;
   quantity: number;
-  // Store product data for price recalculation
   retailUnitPrice: number;
   wholeSale?: WholesaleTier[];
 }
 
+type Product = Omit<CartItem, 'quantity' | 'price'> & { price?: number };
 interface CartStore {
   items: CartItem[];
-  addItem: (item: Omit<CartItem, 'quantity'>, quantity?: number) => void;
-  removeItem: (id: number | string) => void;
-  updateQuantity: (id: number | string, quantity: number) => void;
+  owner: string | null;
+  revision: number;
+  session: number;
+  ready: boolean;
+  addItem: (item: Product, quantity?: number) => void;
+  removeItem: (id: CartItem['id']) => void;
+  updateQuantity: (id: CartItem['id'], quantity: number) => void;
   clearCart: () => void;
   getTotalItems: () => number;
   getTotalPrice: () => number;
-  // Helper function to calculate unit price based on quantity
   getUnitPrice: (item: CartItem, quantity: number) => number;
 }
 
-export const useCartStore = create<CartStore>((set, get) => ({
-  items: [],
+const disk = createCartStorage(AsyncStorage);
+const nextRevision = (previous: number) => Math.max(Date.now(), previous + 1);
 
-  // Helper function to calculate unit price based on quantity and wholesale tiers
-  getUnitPrice: (item, quantity) => {
-    if (quantity === 0) return 0;
+export const useCartStore = create<CartStore>((set, get) => {
+  const commit = (items: CartItem[]) => {
+    const { ready, owner, revision } = get();
+    if (!ready) return;
+    const next = nextRevision(revision);
+    void disk.save(owner, next, items);
+    set({ items, revision: next });
+  };
 
-    // If quantity is 1, use retail price
-    if (quantity === 1) {
-      return item.retailUnitPrice;
-    }
+  return {
+    items: [],
+    owner: null,
+    revision: 0,
+    session: 0,
+    ready: false,
+    getUnitPrice: unitPrice,
 
-    // Check if wholesale tiers exist
-    if (item.wholeSale && item.wholeSale.length > 0) {
-      // Sort wholesale tiers by quantity (descending) to find the best match
-      const sortedWholesale = [...item.wholeSale].sort(
-        (a, b) => b.wholeSaleQuantity - a.wholeSaleQuantity
-      );
+    addItem: (product, quantity = 1) => {
+      const item = cartItem(product, quantity);
+      if (!item) return;
+      const { items, updateQuantity } = get();
+      const existing = items.find(row => row.id === item.id);
+      if (existing) updateQuantity(existing.id, existing.quantity + quantity);
+      else commit([...items, item]);
+    },
 
-      // Find the highest wholesale tier that the quantity qualifies for
-      const matchingTier = sortedWholesale.find(
-        (tier) => quantity >= tier.wholeSaleQuantity
-      );
-
-      // If quantity qualifies for wholesale, use wholesale price
-      if (matchingTier) {
-        return matchingTier.wholeSaleUnitPrice;
-      }
-    }
-
-    // Default to retail price if no wholesale tier matches
-    return item.retailUnitPrice;
-  },
-
-  addItem: (item, quantity = 1) => {
-    console.log('item', item);
-    set((state) => {
-      const existingItem = state.items.find((i) => i.id === item.id);
-      const unitPrice = get().getUnitPrice(item as CartItem, quantity);
-
-      if (existingItem) {
-        // If item exists, update quantity and recalculate price
-        const newQuantity = existingItem.quantity + quantity;
-        const newPrice = get().getUnitPrice(existingItem, newQuantity);
-        return {
-          items: state.items.map((i) =>
-            i.id === item.id
-              ? { ...i, quantity: newQuantity, price: newPrice }
-              : i
-          ),
-        };
-      }
-      // Add new item with calculated price
-      return {
-        items: [...state.items, { ...item, quantity, price: unitPrice } as CartItem]
-      };
-    });
-  },
-
-  removeItem: (id) => {
-    set((state) => ({
-      items: state.items.filter((item) => item.id !== id),
-    }));
-  },
-
-  updateQuantity: (id, quantity) => {
-    set((state) => {
+    removeItem: id => get().updateQuantity(id, 0),
+    updateQuantity: (id, quantity) => {
+      const { items } = get();
+      const item = items.find(row => row.id === id);
+      if (!item || !Number.isSafeInteger(quantity) || item.quantity === quantity) return;
       if (quantity <= 0) {
-        // Remove item if quantity is 0 or less
-        return {
-          items: state.items.filter((item) => item.id !== id),
-        };
+        commit(items.filter(row => row.id !== id));
+        return;
       }
-      // Update quantity and recalculate price based on new quantity
-      return {
-        items: state.items.map((item) => {
-          if (item.id === id) {
-            const newPrice = get().getUnitPrice(item, quantity);
-            return { ...item, quantity, price: newPrice };
-          }
-          return item;
-        }),
-      };
-    });
-  },
+      const updated = { ...item, quantity, price: unitPrice(item, quantity) };
+      commit(items.map(row => row === item ? updated : row));
+    },
+    clearCart: () => commit([]),
+    getTotalItems: () => get().items.reduce((total, item) => total + item.quantity, 0),
+    getTotalPrice: () => get().items.reduce((total, item) => total + item.price * item.quantity, 0),
+  };
+});
 
-  clearCart: () => {
-    set({ items: [] });
-  },
+// Restore a single owner's cart only after the identity check has finished.
+export async function restoreCart(owner: string | null) {
+  const session = useCartStore.getState().session + 1;
+  useCartStore.setState({ session, ready: false, owner, items: [] });
+  const saved = await disk.load(owner);
+  if (session !== useCartStore.getState().session) return;
+  useCartStore.setState({
+    items: saved?.items ?? [], revision: saved?.revision ?? 0, ready: true,
+  });
+}
 
-  getTotalItems: () => {
-    const store = get();
-    return store.items.reduce((total, item) => total + item.quantity, 0);
-  },
+// A single storage key changes ownership in place. Never merge two accounts.
+export function claimCart(owner: string) {
+  const state = useCartStore.getState();
+  if (!owner.trim()) throw new Error('Missing cart owner');
+  if (state.ready && state.owner === owner) return disk.flush();
+  const items = state.ready && state.owner === null ? state.items : [];
+  const revision = nextRevision(state.revision);
+  useCartStore.setState({ owner, items, revision, session: state.session + 1, ready: true });
+  return disk.save(owner, revision, items);
+}
 
-  getTotalPrice: () => {
-    const store = get();
-    return store.items.reduce(
-      (total, item) => total + item.price * item.quantity,
-      0
-    );
-  },
-}));
+export function resetCartSession() {
+  const state = useCartStore.getState();
+  const revision = nextRevision(state.revision);
+  useCartStore.setState({ session: state.session + 1, ready: true, owner: null, items: [], revision });
+  return disk.save(null, revision, []);
+}
+
+export const flushCart = disk.flush;

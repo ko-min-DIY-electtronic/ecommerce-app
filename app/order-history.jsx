@@ -183,6 +183,7 @@ export default function OrderHistory() {
   };
 
   const handleReorder = async (orderId) => {
+    const session = useCartStore.getState().session;
     try {
       // console.log('Starting reorder for orderId:', orderId);
       Toast.show({
@@ -195,6 +196,7 @@ export default function OrderHistory() {
       const orderResponse = await getOrderDetail(orderId);
       // console.log('Order Details Response:', orderResponse);
 
+      if (session !== useCartStore.getState().session) return Toast.hide();
       if (!orderResponse.success || !orderResponse.data) {
         throw new Error(
           orderResponse.message || 'Failed to fetch order details',
@@ -213,6 +215,7 @@ export default function OrderHistory() {
           // Fetch full product details to get current price and images
           const productResponse = await handleGetProductById(item.productCode);
 
+          if (session !== useCartStore.getState().session) return Toast.hide();
           if (productResponse.success && productResponse.data) {
             // Check structured data based on ProductDetail usage: result.data.data.data
             const productData =
@@ -257,7 +260,7 @@ export default function OrderHistory() {
         });
 
         setTimeout(() => {
-          router.push('/(tabs)/cart');
+          if (session === useCartStore.getState().session) router.push('/(tabs)/cart');
         }, 100);
       } else {
         throw new Error('No products could be added to the cart.');

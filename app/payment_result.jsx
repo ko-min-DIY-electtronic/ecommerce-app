@@ -11,7 +11,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams, Stack } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import colors from '../constants/colors';
-import { useCheckoutStore } from '../store/checkoutStore';
+import { useCartStore } from '../store/cartStore';
+import { finishOrder, useCheckoutStore } from '../store/checkoutStore';
 import { getOrderDetail } from '../services/order/getOrderDetail';
 import { useState, useRef } from 'react';
 
@@ -30,18 +31,24 @@ export default function PaymentResult() {
   const [currentMessage, setCurrentMessage] = useState('');
 
   const isNavigating = useRef(false);
-  const hasFetched = useRef(false);
+  const session = useRef(useCartStore.getState().session).current;
+  const active = useRef(false);
+  const retryTimer = useRef(null);
+  const isCurrent = () => active.current && session === useCartStore.getState().session
+    && displayOrderId === useCheckoutStore.getState().checkoutData.orderResponse?.orderId;
 
   const checkStatus = async (retryCount = 0) => {
-    if (isNavigating.current) return;
+    if (isNavigating.current || !isCurrent()) return;
     try {
       if (retryCount === 0) setLoading(true);
 
       const response = await getOrderDetail(displayOrderId);
 
+      if (!isCurrent()) return;
       if (response.success) {
         const orderStatus = response.data.status;
         if (orderStatus === 'confirm' || orderStatus === 'confirmed') {
+          if (!finishOrder(displayOrderId, session)) return;
           isNavigating.current = true;
           // If confirmed, navigate to order success page
           router.replace('/order-success');
@@ -54,7 +61,7 @@ export default function PaymentResult() {
         // If it's still pending and we haven't reached max retries, poll again
         if (orderStatus === 'pending') {
           if (retryCount < 20) {
-            setTimeout(() => checkStatus(retryCount + 1), 3000);
+            retryTimer.current = setTimeout(() => checkStatus(retryCount + 1), 3000);
             return;
           } else {
             setCurrentStatus('failed');
@@ -66,17 +73,18 @@ export default function PaymentResult() {
       }
     } catch (err) {
       // console.error('Error checking order status:', err);
+      if (!isCurrent()) return;
       // Only show error on final fail or critical error
       if (retryCount >= 20) {
         // console.log('fail');
         setCurrentStatus('failed');
         setCurrentMessage(err.message || 'Error checking payment status');
       } else {
-        setTimeout(() => checkStatus(retryCount + 1), 3000);
+        retryTimer.current = setTimeout(() => checkStatus(retryCount + 1), 3000);
         return;
       }
     } finally {
-      if (!isNavigating.current) {
+      if (isCurrent() && !isNavigating.current) {
         // Small delay before setting loading to false if we are not polling
         setLoading(false);
         // console.log('loading false');
@@ -102,16 +110,15 @@ export default function PaymentResult() {
     // console.log('--- Deep Link Received ---');
     // console.log('Order ID:', displayOrderId);
 
-    if (displayOrderId) {
-      if (!hasFetched.current) {
-        hasFetched.current = true;
-        checkStatus();
-      }
-    } else {
-      setLoading(false);
-    }
+    active.current = true;
+    if (displayOrderId) checkStatus();
+    else setLoading(false);
 
-    return () => backHandler.remove();
+    return () => {
+      active.current = false;
+      clearTimeout(retryTimer.current);
+      backHandler.remove();
+    };
   }, []);
 
   const handleNavigateHome = () => {

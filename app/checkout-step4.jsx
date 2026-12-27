@@ -1,3 +1,4 @@
+import { useCartStore } from '../store/cartStore';
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -11,7 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useCheckoutStore } from '../store/checkoutStore';
+import { finishOrder, useCheckoutStore } from '../store/checkoutStore';
 import { useAuthStore } from '../store/authStore';
 import { createOrder } from '../services/order/createOrder';
 import colors from '../constants/colors';
@@ -42,8 +43,9 @@ export default function CheckoutStep4() {
 
 
   const handleCreateOrder = async () => {
+    const { session, owner } = useCartStore.getState();
     const deliveryZone = addressInfo?.deliveryZone;
-    if (!user) {
+    if (!user || !owner || owner !== user._id) {
       Alert.alert('Error', 'User not authenticated');
       return;
     }
@@ -111,30 +113,37 @@ export default function CheckoutStep4() {
 
       const response = await createOrder(orderData);
 
-      if (response.success) {
-        // Save order response to store for use in result pages
-        useCheckoutStore.getState().setOrderResponse(response.data);
-        // Handle KPAY payment redirection
-        const kpayData = response.data?.kpay;
-        if (kpayData && kpayData.result === 'SUCCESS') {
-          const { appid, merch_code, nonce_str, prepay_id, timestamp, sign } =
-            kpayData;
-          const redirectUrl = `https://komindiystore.com/kpay-redirect?appid=${appid}&merch_code=${merch_code}&nonce_str=${nonce_str}&prepay_id=${prepay_id}&timestamp=${timestamp}&sign=${sign}`;
-          try {
-            setIsCreatingOrder(false);
-            router.replace('/payment_result');
-            setTimeout(() => {
-              WebBrowser.openBrowserAsync(redirectUrl);
-            }, 1000);
-          } catch (err) {
-            console.error('Failed to open KPAY redirect URL:', err);
-            Alert.alert('Error', 'Could not open KPAY payment page.');
-          }
-        } else {
+      if (session !== useCartStore.getState().session) return;
+      if (!response.success || !response.data?.orderId) throw new Error('Order was not accepted');
+      // Save order response to store for use in result pages
+      useCheckoutStore.getState().setOrderResponse(response.data, checkoutData.cartRevision);
+      // Handle KPAY payment redirection
+      const kpayData = response.data?.kpay;
+      if (kpayData && kpayData.result === 'SUCCESS') {
+        const { appid, merch_code, nonce_str, prepay_id, timestamp, sign } =
+          kpayData;
+        const redirectUrl = `https://komindiystore.com/kpay-redirect?appid=${appid}&merch_code=${merch_code}&nonce_str=${nonce_str}&prepay_id=${prepay_id}&timestamp=${timestamp}&sign=${sign}`;
+        try {
           setIsCreatingOrder(false);
-          // Navigate to success page
-          router.replace('/order-success');
+          router.replace('/payment_result');
+          setTimeout(() => {
+            if (session !== useCartStore.getState().session) return;
+            WebBrowser.openBrowserAsync(redirectUrl);
+          }, 1000);
+        } catch (err) {
+          console.error('Failed to open KPAY redirect URL:', err);
+          Alert.alert('Error', 'Could not open KPAY payment page.');
         }
+      } else {
+        setIsCreatingOrder(false);
+        if (selectedPaymentMethod === 'k-pay') {
+          // An accepted payment request alone does not confirm payment.
+          router.replace('/payment_result');
+          return;
+        }
+        if (!finishOrder(response.data.orderId, session)) return;
+        // Navigate to success page
+        router.replace('/order-success');
       }
     } catch (error) {
       setIsCreatingOrder(false);

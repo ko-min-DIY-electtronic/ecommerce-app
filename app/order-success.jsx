@@ -1,42 +1,15 @@
-import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, Pressable, BackHandler } from 'react-native';
+import React from 'react';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter, useNavigation, Stack } from 'expo-router';
+import { useRouter, Stack } from 'expo-router';
 import { useCheckoutStore } from '../store/checkoutStore';
-import { useCartStore } from '../store/cartStore';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import colors from '../constants/colors';
 
 export default function OrderSuccess() {
   const router = useRouter();
-  const navigation = useNavigation();
-  const { checkoutData, clearCheckoutData, completeCheckout, } = useCheckoutStore();
-  const { orderResponse } = checkoutData;
-  const { clearCart } = useCartStore();
-
-  useEffect(() => {
-    // Prevent hardware back button on Android
-    // const backHandler = BackHandler.addEventListener('hardwareBackPress', () => true);
-
-    // Prevent back navigation via gestures or header buttons
-    // const unsubscribe = navigation.addListener('beforeRemove', (e) => {
-    //   // If the action is a back action, prevent it
-    //   if (e.data.action.type === 'POP' || e.data.action.type === 'GO_BACK') {
-    //     e.preventDefault();
-    //   }
-    // });
-
-    // console.log(checkoutData);
-    // Clear cart items and checkout data
-    clearCart();
-    clearCheckoutData();
-    completeCheckout();
-
-    // return () => {
-    //   // backHandler.remove();
-    //   // unsubscribe();
-    // };
-  }, []);
+  // Success is a display route. A stale link must never clear a newer cart.
+  const orderResponse = useCheckoutStore(state => state.checkoutData.orderResponse);
 
   return (
     <SafeAreaView style={styles.container}>

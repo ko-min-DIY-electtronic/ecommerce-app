@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { router, Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
@@ -8,7 +8,8 @@ import { Easing } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { toastConfig } from '../services/utils/toastConfig';
-import { registerUnauthorizedRedirect } from '../store/authStore';
+import { storefrontOrigin } from '../utils/storefrontConfig';
+import { initializeShopping, useAuthStore, registerUnauthorizedRedirect } from '../store/authStore';
 
 // Keep native splash screen visible until fonts finish loading
 SplashScreen.preventAutoHideAsync().catch(console.error);
@@ -78,6 +79,17 @@ const TAB_BAR_OPTIONS = {
 
 export default function RootLayout() {
   const pathname = usePathname();
+  const hydrated = useAuthStore(state => state.isHydrated);
+  const [cartReady, setCartReady] = useState(false);
+  const directEntry = useRef(!storefrontOrigin && pathname !== '/').current;
+  const booting = useRef(false);
+  useEffect(() => {
+    if (directEntry && hydrated && !cartReady && !booting.current) {
+      booting.current = true;
+      void initializeShopping().finally(() => setCartReady(true));
+    }
+  }, [directEntry, hydrated, cartReady]);
+
   const pathnameRef = useRef(pathname);
   pathnameRef.current = pathname;
 
@@ -104,15 +116,15 @@ export default function RootLayout() {
 
   useEffect(() => {
     // Hide splash screen once fonts are loaded or an error occurs
-    if (fontsLoaded || fontError) {
+    if ((fontsLoaded || fontError) && (!directEntry || cartReady)) {
       const timer = setTimeout(() => {
         SplashScreen.hideAsync().catch(console.error);
       }, 100);
       return () => clearTimeout(timer);
     }
-  }, [fontsLoaded, fontError]);
+  }, [fontsLoaded, fontError, directEntry, cartReady]);
 
-  if (!fontsLoaded && !fontError) {
+  if ((!fontsLoaded && !fontError) || (directEntry && !cartReady)) {
     return null;
   }
 

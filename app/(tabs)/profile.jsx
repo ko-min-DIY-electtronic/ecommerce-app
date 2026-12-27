@@ -6,7 +6,6 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useWishlistStore } from '../../store/wishlistStore';
-import { useCartStore } from '../../store/cartStore';
 import { useAuthStore } from '../../store/authStore';
 import PageHeader from '../components/PageHeader';
 import LogoutConfirmModal from '../components/LogoutConfirmModal';
@@ -14,7 +13,6 @@ import { useState } from 'react';
 import colors from '../../constants/colors';
 
 export default function Profile() {
-  const clearCart = useCartStore((state) => state.clearCart);
   const { isAuthenticated, user, logout } = useAuthStore();
   const [isLogoutModalVisible, setIsLogoutModalVisible] = useState(false);
   const insets = useSafeAreaInsets();
@@ -33,11 +31,10 @@ export default function Profile() {
     setIsLogoutModalVisible(true);
   };
 
-  const confirmLogout = () => {
+  const confirmLogout = async () => {
     try {
       setIsLogoutModalVisible(false);
-      logout();
-      clearCart();
+      await logout();
       router.replace('/auth/login');
     } catch (error) {
       // console.error('Logout error:', error);

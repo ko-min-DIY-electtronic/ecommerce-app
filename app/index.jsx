@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Redirect, router, usePathname } from 'expo-router';
-import { useAuthStore } from '../store/authStore';
+import { useAuthStore, initializeShopping } from '../store/authStore';
 import { View } from 'react-native';
 import { storefrontOrigin } from '../utils/storefrontConfig';
 import SplashScreen from './components/SplashScreen';
@@ -11,7 +11,7 @@ export default function Index() {
 }
 
 function NativeIndex() {
-  const { isHydrated, initializeAuth } = useAuthStore();
+  const isHydrated = useAuthStore(state => state.isHydrated);
   const pathname = usePathname();
   const hasNavigated = useRef(false);
   const hasInitialized = useRef(false);
@@ -33,7 +33,7 @@ function NativeIndex() {
         if (typeof window !== 'undefined') {
           window.frameworkReady?.();
         }
-        const result = await initializeAuth();
+        const result = await initializeShopping();
         setAuthResult(result);
       } catch (error) {
         console.error('Error initializing auth in index:', error);
@@ -43,7 +43,7 @@ function NativeIndex() {
     };
 
     init();
-  }, [isHydrated, initializeAuth]);
+  }, [isHydrated]);
 
   const handleSplashFinish = useCallback(() => {
     setShowSplash(false);
