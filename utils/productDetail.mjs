@@ -31,7 +31,10 @@ export function readStock(result, code) {
       product.productCode !== code || typeof product.name !== 'string' || !product.name.trim() ||
       !Number.isFinite(product.retailUnitPrice) || product.retailUnitPrice < 0 ||
       !Number.isSafeInteger(product.stockQuantity) || product.stockQuantity < 0 ||
-      typeof product.onSale !== 'boolean' || (product.wholeSale != null && (!Array.isArray(product.wholeSale) || product.wholeSale.some(tier => !tier)))) {
+      typeof product.onSale !== 'boolean' ||
+      (product.wholeSale != null && (!Array.isArray(product.wholeSale) ||
+        product.wholeSale.some(tier => !Number.isSafeInteger(tier?.wholeSaleQuantity) ||
+          !Number.isFinite(tier.wholeSaleUnitPrice))))) {
     throw Object.assign(new Error('Invalid product'), { kind: 'invalid' });
   }
   if (product.isDeleted) throw Object.assign(new Error('Product removed'), { kind: 'missing' });

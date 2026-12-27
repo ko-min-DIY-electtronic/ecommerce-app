@@ -112,8 +112,8 @@ function ProductContent({ product, query, retry }) {
   const [quantity, setQuantity] = useState(0);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const existing = existingCartItem?.quantity ?? 0;
-  const total = existing + quantity;
   const available = Math.max(0, product.stockQuantity - existing);
+  const total = existing + Math.min(quantity, available);
   const item = stockItem(product, 1);
   const price = item ? unitPrice(item, total) : 0;
   const canAdd = !!item && available > 0 && !buying;
@@ -245,7 +245,7 @@ function ProductContent({ product, query, retry }) {
 
       <View style={styles.preview}>
         <Text style={styles.previewText}>
-          Cart ထဲမှာ {existing} ခု · ထပ်ထည့်မယ် {quantity} ခု · စုစုပေါင်း {total} ခု
+          Cart ထဲမှာ {existing} ခု · ထပ်ထည့်မယ် {total - existing} ခု · စုစုပေါင်း {total} ခု
         </Text>
         {item && total > 0 && (
           <Text style={styles.previewPrice}>
@@ -254,7 +254,7 @@ function ProductContent({ product, query, retry }) {
         )}
         {((!canAdd && !buying) || quantity > available) && (
           <Text style={styles.limit}>
-            {item && available > 0 ? available + ' ခုသာ ထပ်ထည့်နိုင်ပါတယ်။' : 'လက်ရှိ ထပ်ထည့်မရပါ။'}
+            {item && available > 0 ? quantity + ' ခုထဲက ' + available + ' ခုသာ ထပ်ထည့်နိုင်ပါတယ်။' : 'လက်ရှိ ထပ်ထည့်မရပါ။'}
           </Text>
         )}
       </View>

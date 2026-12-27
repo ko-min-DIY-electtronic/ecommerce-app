@@ -1,17 +1,37 @@
 import { useCartStore } from '../../store/cartStore';
 import { useCheckoutStore } from '../../store/checkoutStore';
 import { createSubmission, paymentOptions } from '../../utils/checkoutSubmission.mjs';
-import { addressQuery, resolveDelivery } from '../../utils/checkoutDelivery.mjs';
+import { addressQuery, matchesAddress, resolveDelivery } from '../../utils/checkoutDelivery.mjs';
 import { getDeliveries } from '../delivery/getDeliveries';
 import { getDeliveryZone } from '../delivery/getDeliveryZone';
 import { getUserProfileById } from '../user/getUserProfileById';
 import { getUserAddresses } from '../user/getUserAddresses';
 import { getSwitches } from '../utils/getSwitches';
 import { createOrder } from './createOrder';
+import lookup from '../products/getProductById';
+import { validateCart } from '../../utils/stockReview.mjs';
 
 export const loadMethods = owner => paymentOptions(owner, getUserProfileById, getSwitches);
+export const checkStock = (snapshot, options) => validateCart(snapshot, lookup, options);
+
+export async function refreshDelivery(owner, info) {
+  if (!info) return null;
+  try {
+    const [addresses, delivery] = await Promise.all([
+      addressQuery(owner, useCartStore.getState().session, getUserAddresses).queryFn(),
+      resolveDelivery(info, getDeliveryZone, getDeliveries),
+    ]);
+    const address = addresses.find(row => row._id === info.addressId);
+    if (!matchesAddress(info, address) ||
+        ['deliveryZone', 'deliveryFee', 'additionalWeightCharge'].some(key => info[key] !== delivery[key])) return null;
+    return { ...info, ...delivery };
+  } catch {
+    return null;
+  }
+}
 
 export const submission = createSubmission({
+  stock: checkStock,
   cart: useCartStore.getState,
   checkout: useCheckoutStore.getState,
   options: async owner => {

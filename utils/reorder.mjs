@@ -1,3 +1,4 @@
+import { lookupStocks } from './stockLookup.mjs';
 import { stockItem } from './productDetail.mjs';
 import { unitPrice } from './cartStorage.mjs';
 import { canReorder } from './orderHistory.mjs';
@@ -45,19 +46,7 @@ function checkLine(line, result, existing) {
 export async function reviewProducts(products, lookup, getCart, current) {
   const requests = requestsFor(products);
   const codes = [...new Set(requests.filter(row => !row.invalid).map(row => row.code))];
-  const results = new Map();
-  let cursor = 0;
-  async function worker() {
-    while (current() && cursor < codes.length) {
-      const code = codes[cursor++];
-      try {
-        results.set(code, await lookup(code));
-      } catch {
-        results.set(code, null);
-      }
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(4, codes.length) }, worker));
+  const results = await lookupStocks(codes, lookup, current);
   if (!current()) return null;
   const { owner, session, revision, items } = getCart();
   const quantities = new Map(items.map(item => [String(item.id), item.quantity]));

@@ -51,9 +51,9 @@ export function orderRequest({ addressInfo, paymentInfo, orderSummary, orderItem
 }
 
 // One shared synchronous lock across every mount and both checkout routes.
-export function createSubmission({ cart, checkout, options, rates, post }) {
+export function createSubmission({ cart, checkout, options, rates, stock, post }) {
   let busy = false;
-  async function submit(draft, owner, active = () => true) {
+  async function submit(draft, owner, active = () => true, validation = {}) {
     if (busy) return { kind: 'busy' };
     const { session, revision } = cart();
     const current = () => cart().session === session && cart().owner === owner;
@@ -62,6 +62,13 @@ export function createSubmission({ cart, checkout, options, rates, post }) {
     if (!validReview(cart(), draft)) return { kind: 'review' };
     busy = true;
     try {
+      const checking = () => current() && active() && !validation.signal?.aborted &&
+        cart().revision === revision && checkout().checkoutData === draft;
+      const result = await stock(cart(), { ...validation, current: checking });
+      if (!current() || !active() || validation.signal?.aborted) return { kind: 'stale' };
+      if (!checking()) return { kind: 'review' };
+      if (result.kind !== 'unchanged') return result;
+      validation.onValidated?.();
       const method = draft.paymentInfo?.selectedMethod;
       const info = draft.addressInfo;
       const [available, delivery] = await Promise.all([
@@ -69,7 +76,7 @@ export function createSubmission({ cart, checkout, options, rates, post }) {
         !info.checkedAt || Date.now() - info.checkedAt >= 60000 || info.checkedAt > Date.now()
           ? rates(info) : info,
       ]);
-      if (!current() || !active()) return { kind: 'stale' };
+      if (!current() || !active() || validation.signal?.aborted) return { kind: 'stale' };
       const address = available.addresses?.find(row => row._id === info.addressId);
       if (checkout().checkoutData !== draft || cart().revision !== revision ||
           !matchesAddress(info, address) ||
@@ -81,7 +88,7 @@ export function createSubmission({ cart, checkout, options, rates, post }) {
       if (!await checkout().beginAttempt(method, revision)) return { kind: 'storage' };
       if (!current()) return { kind: 'stale' };
       const marked = checkout().checkoutData;
-      if (!active() || cart().revision !== revision || marked.addressInfo !== info ||
+      if (!active() || validation.signal?.aborted || cart().revision !== revision || marked.addressInfo !== info ||
           marked.paymentInfo !== draft.paymentInfo || marked.orderSummary !== draft.orderSummary) {
         checkout().discardAttempt();
         return { kind: 'review' };

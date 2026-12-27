@@ -15,6 +15,8 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { useCheckoutStore } from '../store/checkoutStore';
 import { useAuthStore } from '../store/authStore';
 import { useAddressesChanged } from '../hooks/useAddresses';
+import StockReview from '../components/StockReview';
+import { useStockReview } from '../hooks/useStockReview';
 import { submission } from '../services/order/checkoutFlow';
 import colors from '../constants/colors';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -42,6 +44,7 @@ export default function CheckoutStep4() {
   // Get selected payment method from checkout store or default to prepayment
   const selectedPaymentMethod = paymentInfo?.selectedMethod;
 
+  const review = useStockReview(true);
   const active = useRef(false);
   useFocusEffect(useCallback(() => {
     active.current = true;
@@ -53,10 +56,13 @@ export default function CheckoutStep4() {
     if (submission.isBusy() || isCreatingOrder) return;
     const { session } = useCartStore.getState();
     const current = () => active.current && useCartStore.getState().session === session;
-    setIsCreatingOrder(true);
-    const result = await submission.submit(checkoutData, user?._id, current);
+    const result = await review.run({
+      submit: options => submission.submit(checkoutData, user?._id, current, options),
+      onValidated: () => setIsCreatingOrder(true),
+    });
     if (!current()) return;
     setIsCreatingOrder(false);
+    if (!result || result.kind === 'busy') return;
     if (result.kind === 'pending' || result.kind === 'unknown') {
       const orderId = useCheckoutStore.getState().checkoutData.orderResponse?.orderId;
       router.replace('/payment_result');
@@ -303,7 +309,8 @@ export default function CheckoutStep4() {
           )}
         </Pressable>
       </View>
-      <OrderLoadingModal visible={isCreatingOrder} />
+      <StockReview review={review} />
+      <OrderLoadingModal visible={isCreatingOrder && !review.state} />
       <DeliveryZoneErrorModal
         title="အော်ဒါကို ပြန်စစ်ပါ"
         visible={showErrorModal}

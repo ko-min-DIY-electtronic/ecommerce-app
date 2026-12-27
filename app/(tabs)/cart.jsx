@@ -1,4 +1,5 @@
-import { hasPendingOrder } from '../../store/checkoutStore';
+import StockReview from '../../components/StockReview';
+import { useStockReview } from '../../hooks/useStockReview';
 import {
   View,
   Text,
@@ -15,7 +16,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import CartItemRow from '../../components/CartItemRow';
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useCartStore } from '../../store/cartStore';
 import { useAuthStore } from '../../store/authStore';
 import { colors } from '../../constants/colors';
@@ -28,7 +29,8 @@ export default function Cart() {
   const router = useRouter();
   const items = useCartStore(state => state.items);
   const getTotalPrice = useCartStore(state => state.getTotalPrice);
-  const [isNavigating, setIsNavigating] = useState(false);
+  const review = useStockReview();
+  const isNavigating = Boolean(review.state);
   const user = useAuthStore(state => state.user);
   const insets = useSafeAreaInsets();
   const listContent = useMemo(() => ({ paddingBottom: 60 + insets.bottom + 16 }), [insets.bottom]);
@@ -95,16 +97,12 @@ export default function Cart() {
           </Text>
         </View>
       </View>
+      <StockReview review={review} />
       <View style={styles.checkoutButtonContainer}>
         <TouchableOpacity
           style={[styles.checkoutButton, isNavigating && { opacity: 0.7 }]}
           disabled={isNavigating}
-          onPress={() => {
-            if (isNavigating) return;
-            setIsNavigating(true);
-            router.push(hasPendingOrder() ? '/payment_result' : '/terms-and-conditions');
-            setTimeout(() => setIsNavigating(false), 1000);
-          }}
+          onPress={() => review.run()}
         >
           {isNavigating ? (
             <ActivityIndicator size="small" color="#FFFFFF" />

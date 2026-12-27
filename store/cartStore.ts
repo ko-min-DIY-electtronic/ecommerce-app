@@ -87,12 +87,13 @@ export const useCartStore = create<CartStore>((set, get) => {
       if (!current.ready || current.owner !== owner || current.session !== session ||
           current.revision !== revision) return false;
       const seen = new Set<string>();
+      const unchanged = new Set(current.items);
       const next: CartItem[] = [];
       for (const row of items) {
         const key = String(row.id);
         if (seen.has(key)) return false;
         seen.add(key);
-        const item = row === current.items[next.length] ? row : cartItem(row, row.quantity);
+        const item = unchanged.has(row) ? row : cartItem(row, row.quantity);
         if (!item || item.price !== row.price) return false;
         next.push(item);
       }

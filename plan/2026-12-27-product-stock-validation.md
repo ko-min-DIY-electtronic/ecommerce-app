@@ -44,3 +44,37 @@ after warmup, adding 5 to an empty cart, mock 40 ms GET. Median handler time
 159 → 76 ms, stock GETs 0 → 1. Real latency depends on the network.
 The initial harness set quantity before mount effects settled. Reran after
 waiting for the screen to mount and verified the resulting cart each time.
+
+### 8.3 verification
+
+72/72 Node tests, TypeScript, selected JS/JSX transpilation, whitespace
+checks and production Android export passed. The first batch test caught
+unchanged items losing reference identity after removals. Fixed and retested.
+Screen tests used the actual Cart and Step 4 with mocked navigation and
+services. Covered cancel, retry, no automatic POST, changed prices, valid
+address → Step 2, changed shipping → Step 1, pending order recovery and
+no rerender of the product gallery for unrelated cart edits.
+
+Same Android emulator, real validation and guarded submission functions,
+mock GETs delayed 15 ms, no real orders. One warmup and five alternating pairs
+per size. Times exclude screen rendering and buyer actions. The prior flow
+did no live product checks and the other services were immediate mocks.
+
+| Lines | Previous total ms | Entry ms | Final check and submit ms | New total ms | Stock GETs | Peak |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 0 | 33 | 34 | 68 | 2 | 1 |
+| 10 | 0 | 101 | 98 | 199 | 20 | 4 |
+| 20 | 1 | 167 | 167 | 334 | 40 | 4 |
+| 100 | 1 | 813 | 800 | 1615 | 200 | 4 |
+
+Medians computed independently. Two live passes cost additional time and
+requests. Retries and consent require another pass. Invalid or unreachable
+items keep checkout blocked until a complete check succeeds. No API, Expo
+identity, signing, dependency or lockfile changes. Local Expo config resolved
+Komin-DIY Store, com.diykomin.store, 1.0.1, SDK 54.0.0.
+
+Expo Doctor reached 17/18 on verbose retry (schema and SDK checks passed).
+The last repeat was 16/18. React Native Directory returned an unexpected
+server response throughout and the Expo SDK check was intermittent, with
+a bundled native module fetch warning. Offline expo install --check reported
+up to date, with reduced reliability. Recheck online before release.

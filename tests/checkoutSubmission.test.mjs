@@ -27,6 +27,7 @@ async function setup(method = COD) {
   const posts = [];
   const flow = overrides => createSubmission({
     cart: app.cart, checkout: app.checkout, rates, options,
+    stock: async () => ({ kind: 'unchanged' }),
     post: async payload => { posts.push(payload); return response; },
     ...overrides,
   });
