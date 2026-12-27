@@ -1,47 +1,19 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { compileFunction } from 'node:vm';
-import * as jsx from 'react/jsx-runtime';
-import ts from 'typescript';
+import { loadJsx } from './helpers/loadJsx.mjs';
 import * as availability from '../utils/productAvailability.mjs';
 import { collectProducts, readPage } from '../utils/catalogPages.mjs';
 
-// Shallow-render the real JSX with native views replaced by element names.
-function loadCardComponent(path, deps) {
-  const file = new URL('../' + path, import.meta.url);
-  const { outputText } = ts.transpileModule(readFileSync(file, 'utf8'), {
-    fileName: path,
-    compilerOptions: {
-      allowJs: true, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
-    },
-  });
-  const exports = {};
-  const run = compileFunction(outputText, ['require', 'exports'], { filename: file.pathname });
-  run(id => {
-    if (id === 'react/jsx-runtime') return jsx;
-    if (id === 'react-native') return {
-      View: 'View', Text: 'Text', TouchableOpacity: 'TouchableOpacity', FlatList: 'FlatList',
-      StyleSheet: { create: styles => styles }, Dimensions: { get: () => ({ width: 393 }) },
-    };
-    if (id.endsWith('/colors')) return { background: {}, border: {}, error: {}, text: {}, shadow: {} };
-    if (Object.hasOwn(deps, id)) return deps[id];
-    throw new Error('Unexpected dependency ' + id);
-  }, exports);
-  return exports.default;
-}
-
 const memo = component => component;
 const paths = [];
-const ProductCard = loadCardComponent('app/components/ProductCard.jsx', {
+const ProductCard = loadJsx('app/components/ProductCard.jsx', {
   react: { memo },
   'expo-router': { router: { push: path => paths.push(path) } },
   '../../components/RemoteImage': 'Image',
   '../../utils/productAvailability.mjs': availability,
 });
 
-const Grid = loadCardComponent('components/SearchProductGrid.jsx', {
+const Grid = loadJsx('components/SearchProductGrid.jsx', {
   react: { memo },
   '../app/components/ProductCard': ProductCard,
   './CatalogFooter': 'Footer',
@@ -140,7 +112,7 @@ for (const path of [
       deps[prefix + 'ProductCard'] = ProductCard;
       for (const view of ['Button', 'PageHeader', 'SearchBar', 'LoadingState']) deps[prefix + view] = view;
     }
-    const Screen = loadCardComponent(path, deps);
+    const Screen = loadJsx(path, deps);
     Screen({});
     for (const effect of effects) effect();
     await Promise.resolve();

@@ -1,13 +1,30 @@
-import React from 'react';
-import { View, Text, StyleSheet, Image } from 'react-native';
+import React, { useRef } from 'react';
+import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useAuthStore } from '../../store/authStore';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Button from '../components/Button';
-import colors from '../../constants/colors';
+import { colors } from '../../constants/colors';
+
+const storePhone = '09 665 055 889';
+const dialUrl = 'tel:' + storePhone.replaceAll(' ', '');
 
 export default function OnboardingScreen() {
   const { continueAsGuest } = useAuthStore();
+  const openingDialer = useRef(false);
+
+  const openDialer = async () => {
+    if (openingDialer.current) return;
+    openingDialer.current = true;
+    try {
+      await Linking.openURL(dialUrl);
+    } catch {
+      Alert.alert('ဖုန်းခေါ်မျက်နှာပြင် ဖွင့်မရပါ။', 'ဆိုင်ဖုန်း ' + storePhone);
+    } finally {
+      openingDialer.current = false;
+    }
+  };
 
   const handleGuestLogin = () => {
     continueAsGuest();
@@ -16,7 +33,7 @@ export default function OnboardingScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.content}>
+      <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.textContainer}>
           <Image
             source={require('../../assets/images/komin.jpg')}
@@ -28,6 +45,27 @@ export default function OnboardingScreen() {
             မှ ကြိုဆိုပါတယ်ဗျ
           </Text>
         </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={'ဆိုင်သို့ ဆက်သွယ်ရန် ' + storePhone}
+          accessibilityHint="ဖုန်းခေါ်မျက်နှာပြင် ဖွင့်မည်"
+          onPress={openDialer}
+          style={({ pressed }) => [styles.contact, pressed && styles.contactPressed]}
+        >
+          <View style={styles.phoneIcon}>
+            <Feather name="phone" size={22} color={colors.text.light} />
+          </View>
+          <View style={styles.phoneInfo}>
+            <Text style={styles.phoneLabel}>ဆိုင်သို့ ဆက်သွယ်ရန်</Text>
+            <View style={styles.phoneRow}>
+              <Text style={styles.phoneNumber} numberOfLines={1} adjustsFontSizeToFit>
+                {storePhone}
+              </Text>
+              <Feather name="arrow-up-right" size={16} color={colors.primary} />
+            </View>
+          </View>
+        </Pressable>
 
         <View style={styles.buttonContainer}>
           <Button
@@ -60,7 +98,7 @@ export default function OnboardingScreen() {
             style={styles.button}
           />
         </View>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -77,13 +115,13 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   content: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: 'flex-end',
     paddingHorizontal: 24,
     paddingVertical: 40,
   },
   textContainer: {
-    marginBottom: 30,
+    marginBottom: 16,
   },
   title: {
     fontSize: 30,
@@ -98,6 +136,44 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     lineHeight: 28,
     fontFamily: 'NotoSansMyanmar-Regular',
+  },
+  contact: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 56,
+    gap: 12,
+    marginBottom: 24,
+  },
+  contactPressed: {
+    opacity: 0.7,
+  },
+  phoneIcon: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  phoneInfo: {
+    flexShrink: 1,
+  },
+  phoneLabel: {
+    fontFamily: 'NotoSansMyanmar-Regular',
+    fontSize: 12,
+    color: colors.text.tertiary,
+  },
+  phoneRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  phoneNumber: {
+    flexShrink: 1,
+    fontSize: 22,
+    fontWeight: '700',
+    color: colors.primary,
   },
   buttonContainer: {
     gap: 16,
