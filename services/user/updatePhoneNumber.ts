@@ -1,7 +1,6 @@
 import api from '../api';
-import { updateUserProfile } from './userProfile';
+import { useCartStore } from '../../store/cartStore';
 import { useAuthStore } from '../../store/authStore';
-import Toast from 'react-native-toast-message';
 
 export interface UpdatePhoneNumberRequest {
   newPhoneNumber: string;
@@ -25,43 +24,19 @@ export interface UpdatePhoneNumberResponse {
 export const updatePhoneNumber = async (
   newPhoneNumber: string
 ): Promise<UpdatePhoneNumberResponse> => {
-  try {
-    const response = await api.patch('/api/v1/phone-number-change', {
-      newPhoneNumber,
-    });
-
-    // Update local storage and store if API call is successful
-    if (response.data.success && response.data.data?.user) {
-      const updatedUser = response.data.data.user;
-
-      // Update user profile with full user object to ensure all fields are saved
-      await updateUserProfile({
-        _id: updatedUser._id,
-        userName: updatedUser.userName,
-        phoneNumber: updatedUser.phoneNumber,
-        isVerified: updatedUser.isVerified,
-        role: updatedUser.role,
-      });
-
-      // Update the auth store (this will also trigger persist middleware)
-      useAuthStore.getState().updatePhoneNumber(
-        updatedUser.phoneNumber,
-        updatedUser.isVerified
-      );
-      Toast.show({
-        type: 'success',
-        text2: response.data.message || 'ဖုန်းနံပါတ် ပြောင်းလဲပြီးပါပြီ',
-      });
-    }
-
-    return response.data;
-  } catch (error) {
-    Toast.show({
-      type: 'info',
-      text2: error.response.data.message || 'ဖုန်းနံပါတ် ပြောင်းလဲမှု မအောင်မြင်ပါ',
-    })
-    console.warn('Error updating phone number');
-    throw error;
+  const session = useCartStore.getState().session;
+  const owner = useAuthStore.getState().user?._id;
+  if (!owner) throw new Error('No active account');
+  const { data } = await api.patch('/api/v1/phone-number-change', { newPhoneNumber });
+  const auth = useAuthStore.getState();
+  const profile = data?.data?.user;
+  if (session !== useCartStore.getState().session || auth.user?._id !== owner ||
+      data?.success !== true || profile?._id !== owner ||
+      typeof profile.phoneNumber !== 'string' || !profile.phoneNumber.trim() ||
+      typeof profile.isVerified !== 'boolean') {
+    throw new Error('Invalid or stale profile update');
   }
+  // Zustand persists this update together with the current account.
+  auth.updatePhoneNumber(profile.phoneNumber, profile.isVerified);
+  return data;
 };
-

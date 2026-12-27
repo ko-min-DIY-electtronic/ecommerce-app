@@ -20,7 +20,7 @@ export function paymentStatus(response, { owner, orderId, method }) {
 const reads = new Map();
 function readOnce(key, fetch) {
   if (!reads.has(key)) {
-    reads.set(key, Promise.resolve().then(fetch).finally(() => reads.delete(key)));
+    reads.set(key, Promise.resolve(fetch()).finally(() => reads.delete(key)));
   }
   return reads.get(key);
 }
@@ -30,12 +30,15 @@ export function pollPayment({ reference, fetch, current, report, schedule = setT
   let timer;
   const valid = () => !stopped && current();
   const check = async retries => {
+    // Let same-turn focus changes settle before sharing a request. A stopped
+    // listener must never register a placeholder result for the next one.
+    await Promise.resolve();
     if (!valid()) return;
     const { owner, session, orderId } = reference;
     let status = 'unknown';
     try {
       const response = await readOnce(JSON.stringify([owner, session, orderId]),
-        () => valid() ? fetch(orderId) : null);
+        () => fetch(orderId));
       status = paymentStatus(response, reference);
     } catch {
       // A network error cannot tell us whether the payment was accepted.

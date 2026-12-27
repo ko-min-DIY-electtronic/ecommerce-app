@@ -13,12 +13,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import Toast from 'react-native-toast-message';
 import { updatePhoneNumber } from '../services/user/updatePhoneNumber';
-import { useAuthStore } from '../store/authStore';
+import { useCartStore } from '../store/cartStore';
 import PageHeader from './components/PageHeader';
 
 export default function ChangePhone() {
   const router = useRouter();
-  const { updatePhoneNumber: updatePhoneInStore } = useAuthStore();
   const [newPhoneNumber, setNewPhoneNumber] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -42,44 +41,15 @@ export default function ChangePhone() {
     }
 
     setLoading(true);
-
+    const session = useCartStore.getState().session;
     try {
-      const response = await updatePhoneNumber(newPhoneNumber.trim());
-
-      if (response.success) {
-        // Update auth store with new phone number if response includes user data
-        if (response.data?.user) {
-          updatePhoneInStore(
-            response.data.user.phoneNumber,
-            response.data.user.isVerified
-          );
-        } else {
-          // Fallback: update with the new phone number we just set
-          // Note: isVerified might be false initially until OTP is verified
-          updatePhoneInStore(newPhoneNumber.trim(), false);
-        }
-        router.push('/account-detail');
-      } else {
-        Toast.show({
-          type: 'error',
-          text1: 'အမှား',
-          text2: response.message || 'ဖုန်းနံပါတ် ပြောင်းလဲခြင်း မအောင်မြင်ပါ',
-          position: 'top',
-          visibilityTime: 3000,
-        });
-      }
-    } catch (error) {
-      const errorMessage =
-        error?.response?.data?.message ||
-        error?.message ||
-        'ဖုန်းနံပါတ် ပြောင်းလဲခြင်း မအောင်မြင်ပါ';
-      Toast.show({
-        type: 'error',
-        text1: 'အမှား',
-        text2: errorMessage,
-        position: 'top',
-        visibilityTime: 3000,
-      });
+      await updatePhoneNumber(newPhoneNumber.trim());
+      if (session !== useCartStore.getState().session) return;
+      Toast.show({ type: 'success', text2: 'ဖုန်းနံပါတ် ပြောင်းလဲပြီးပါပြီ' });
+      router.push('/account-detail');
+    } catch {
+      if (session !== useCartStore.getState().session) return;
+      Toast.show({ type: 'error', text2: 'ဖုန်းနံပါတ် ပြောင်းလဲမှု မအောင်မြင်ပါ။ ပြန်စမ်းပါ။' });
     } finally {
       setLoading(false);
     }

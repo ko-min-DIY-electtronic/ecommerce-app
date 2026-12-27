@@ -75,21 +75,3 @@ export const getAuthToken = async (): Promise<string | null> => {
 export const clearUserProfile = async (): Promise<void> => {
   await clearStoredAuthToken();
 };
-
-export const updateUserProfile = async (
-  updates: Partial<User>
-): Promise<void> => {
-  try {
-    const rawAuthStorage = await AsyncStorage.getItem(AUTH_STORAGE_KEY);
-    if (!rawAuthStorage) return;
-
-    const parsed = JSON.parse(rawAuthStorage);
-    if (parsed?.state?.user) {
-      parsed.state.user = { ...parsed.state.user, ...updates };
-      await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(parsed));
-    }
-  } catch (error) {
-    console.warn('Error updating user profile');
-    throw error;
-  }
-};

@@ -35,3 +35,28 @@ Isolated npm ci installed 793 packages (deprecation notices). Doctor passed
 17/18, with an Expo schema endpoint timeout and a bundled-module fetch warning.
 Local SDK version map says up to date. No dependency changes. Lint is not
 configured in this checkout. No automatic lint configuration was installed.
+
+### Phase 9.2 results
+
+89/89 Node tests, 109 syntax checks, tsc, git diff checks and Android export
+passed. Online Doctor retry 18/18, expo install --check up to date. Eleven
+isolated React/fixture runs passed across Home, images, catalog, Search,
+address, payment, order detail, cart, product, checkout and Chat. The old
+payment script was incompatible with the current flow. A replacement used
+the actual PaymentResult component with mocked AppState, Back and order API.
+Two synchronous resumes previously shared a cancelled read (0 GETs). The
+new regression test failed before the fix and passed after with 1 GET.
+Guarded profile writes against stale sessions and mismatched IDs, removed
+redundant storage writes, handled offline verification and malformed tags.
+
+Pixel 4, Expo Go SDK 54, mocked 15 ms requests, one warm-up plus 5 alternating
+pairs. Same unaffected screens and data in each run, Chat from 6c5d855 vs
+current. Median ms before/after: Home tag layout 84/72, detail 109/108,
+cached detail 56/54, cart 1/20/100 first row 53/33, 61/48, 60/47, order
+history 100 first row 137/138, search 349/352, cache 0/0, two stock checks
+for 20 lines 322/325 (40 GETs), 20 Home/Chat transitions including dwell
+2111/2304. Room joins median 20/10, zero remaining message listeners.
+Host timings are not release startup measurements. Mocked service calls
+do not verify live OTP, payment, sound, hardware or server authorization.
+Native callback delivery and merged manifest pending local Gradle downloads.
+No production build, real purchase, customer interaction or push.

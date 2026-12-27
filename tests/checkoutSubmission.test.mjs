@@ -261,3 +261,19 @@ test('a restored KBZPay reference survives a delay and leaves later cart edits u
   assert.equal(next.cart().getTotalItems(), 6);
   assert.equal(next.hasPendingOrder(), false);
 });
+
+test('two foreground events in one turn still fetch the receipt once', async () => {
+  const results = [];
+  let calls = 0;
+  const config = {
+    reference, current: () => true,
+    fetch: async () => { calls++; return detail({ kbz_trade_status: 'PAY_SUCCESS' }); },
+    report: value => results.push(value),
+  };
+  pollPayment(config)();
+  const stop = pollPayment(config);
+  await tick();
+  stop();
+  assert.equal(calls, 1);
+  assert.deepEqual(results, ['confirmed']);
+});

@@ -1,7 +1,6 @@
 import api from '../api';
-import { updateUserProfile } from './userProfile';
+import { useCartStore } from '../../store/cartStore';
 import { useAuthStore } from '../../store/authStore';
-import Toast from 'react-native-toast-message';
 
 export interface UpdateUsernameRequest {
   userName: string;
@@ -21,34 +20,18 @@ export interface UpdateUsernameResponse {
 export const updateUsername = async (
   userName: string
 ): Promise<UpdateUsernameResponse> => {
-  try {
-    const response = await api.patch('/api/v1/username-change', {
-      userName,
-    });
-    // Update local storage and store if API call is successful
-    if (response.data.success && response.data.data?.user) {
-      await updateUserProfile({
-        userName: response.data.data.user.userName,
-      });
-
-      // Update the auth store
-      useAuthStore.getState().updateUsername(response.data.data.user.userName);
-    }
-
-    Toast.show({
-      type: 'success',
-      text2:
-        'မိမိအကောင့်  အသေးစိတ် အချက်အလက်များကို အောင်မြင်စွာ ပြင်ဆင်ပြီးပါပြီ ။',
-
-    });
-    return response.data;
-  } catch (error) {
-    Toast.show({
-      type: 'info',
-      text2: error.response.data.message || 'နာမည် ပြောင်းလဲမှု မအောင်မြင်ပါ',
-
-    })
-    console.warn('Error updating username');
-    throw error;
+  const session = useCartStore.getState().session;
+  const owner = useAuthStore.getState().user?._id;
+  if (!owner) throw new Error('No active account');
+  const { data } = await api.patch('/api/v1/username-change', { userName });
+  const auth = useAuthStore.getState();
+  const profile = data?.data?.user;
+  if (session !== useCartStore.getState().session || auth.user?._id !== owner ||
+      data?.success !== true || profile?._id !== owner ||
+      typeof profile.userName !== 'string' || !profile.userName.trim()) {
+    throw new Error('Invalid or stale profile update');
   }
+  // Zustand persists this update together with the current account.
+  auth.updateUsername(profile.userName);
+  return data;
 };

@@ -36,7 +36,7 @@ export const verifyPassword = async (
     Toast.show({
       type: 'error',
       text2:
-        error.response.data.message || 'လျှို့ဝှက်နံပါတ် အတည်ပြုခြင်း မအောင်မြင်ပါ',
+        error?.response?.data?.message || 'လျှို့ဝှက်နံပါတ် အတည်ပြုခြင်း မအောင်မြင်ပါ',
 
     });
     throw error;

@@ -12,6 +12,7 @@ import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { useCartStore } from '../store/cartStore';
 import { useAuthStore } from '../store/authStore';
 import { updateUsername } from '../services/user/updateUsername';
 import Toast from 'react-native-toast-message';
@@ -40,17 +41,15 @@ export default function UpdateUsername() {
     }
 
     setLoading(true);
+    const session = useCartStore.getState().session;
     try {
-      const response = await updateUsername(username.trim());
-
-      if (response.success) {
-        router.push('/profile');
-      } else {
-        ;
-      }
-    } catch (error) {
-      console.warn('Error updating username');
-
+      await updateUsername(username.trim());
+      if (session !== useCartStore.getState().session) return;
+      Toast.show({ type: 'success', text2: 'နာမည် ပြောင်းလဲပြီးပါပြီ' });
+      router.push('/profile');
+    } catch {
+      if (session !== useCartStore.getState().session) return;
+      Toast.show({ type: 'error', text2: 'နာမည် ပြောင်းလဲမှု မအောင်မြင်ပါ။ ပြန်စမ်းပါ။' });
     } finally {
       setLoading(false);
     }

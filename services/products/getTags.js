@@ -5,7 +5,9 @@ const handleGetTags = async () => {
         const response = await api.get('/api/v1/stocks/tags');
         return {
             success: true,
-            data: response.data?.data || [],
+            data: Array.isArray(response.data?.data)
+                ? response.data.data.filter(tag => typeof tag === 'string' && tag.trim())
+                : [],
         };
     } catch (error) {
         return {

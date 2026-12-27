@@ -7,8 +7,8 @@ import * as storage from '../../utils/cartStorage.mjs';
 const require = createRequire(import.meta.url);
 
 // Run the actual Zustand stores without loading React Native or a live API.
-function compile(name) {
-  const file = new URL(`../../store/${name}.ts`, import.meta.url);
+export function compileModule(path) {
+  const file = new URL(`../../${path}`, import.meta.url);
   const { outputText } = ts.transpileModule(readFileSync(file, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
   });
@@ -18,15 +18,15 @@ function compile(name) {
     run(id => {
       if (Object.hasOwn(deps, id)) return deps[id];
       if (id === 'zustand' || id === 'zustand/middleware') return require(id);
-      throw new Error('Unexpected store dependency: ' + id);
+      throw new Error('Unexpected test dependency: ' + id);
     }, exports);
     return exports;
   };
 }
 
-const cart = compile('cartStore');
-const checkout = compile('checkoutStore');
-const auth = compile('authStore');
+const cart = compileModule('store/cartStore.ts');
+const checkout = compileModule('store/checkoutStore.ts');
+const auth = compileModule('store/authStore.ts');
 
 export const light = {
   id: '1', name: 'မီးလုံး', productCode: 'LED', image: 'test.jpg', retailUnitPrice: 1000,
@@ -66,7 +66,7 @@ export async function fixture(db = new Map(), validation = 'valid') {
   if (!user().isHydrated) await new Promise(resolve => third.useAuthStore.persist.onFinishHydration(resolve));
   await third.initializeShopping();
   return {
-    ...first, ...second, cart: first.useCartStore.getState, checkout: second.useCheckoutStore.getState,
+    ...first, ...second, useAuthStore: third.useAuthStore, cart: first.useCartStore.getState, checkout: second.useCheckoutStore.getState,
     login: id => user().login({ _id: id }, 'fixture'), logout: () => user().logout(),
     guest: () => user().continueAsGuest(),
     db, disk, unauthorized,
