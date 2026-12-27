@@ -30,6 +30,7 @@ interface CartStore {
   addItem: (item: Product, quantity?: number) => void;
   removeItem: (id: CartItem['id']) => void;
   updateQuantity: (id: CartItem['id'], quantity: number) => void;
+  adjustQuantity: (id: CartItem['id'], delta: number) => void;
   clearCart: () => void;
   getTotalItems: () => number;
   getTotalPrice: () => number;
@@ -66,6 +67,11 @@ export const useCartStore = create<CartStore>((set, get) => {
     },
 
     removeItem: id => get().updateQuantity(id, 0),
+    // Read the latest quantity for each tap, including taps batched in one render.
+    adjustQuantity: (id, delta) => {
+      const item = get().items.find(row => row.id === id);
+      if (item) get().updateQuantity(id, item.quantity + delta);
+    },
     updateQuantity: (id, quantity) => {
       const { items } = get();
       const item = items.find(row => row.id === id);

@@ -40,3 +40,29 @@ and Android export for final verification. Record limitations and measured resul
 - React screen fixtures verified COD and pending, cancelled, failed and confirmed
   payment paths, including a stale success route. No real login, payment, order
   or backend change. Production stock and price refresh remain out of scope.
+
+## 5.2 verification
+
+- Replaced the mapped ScrollView with FlatList and memoized rows. Quantity
+  buttons use the current store count even during batched taps. The React
+  fixture covered 0, 1 and 100 items, guest access, checkout navigation and
+  totals. On a single increment, 100 mounted rows used to render again.
+  Only the changed row rendered after the change.
+- Pixel 4 emulator, Expo Go 54, no-dev, same store and 100 synthetic products
+  with local placeholders. Compared the screen at 8577eb8 with the new screen
+  using an isolated header, auth and router. Repeated the session after a
+  System UI stall. Skipped the warmup pair and alternated order in five pairs.
+  Times below measure layout callbacks, not frame rate or full app startup.
+
+| Metric | Before (ms) | After (ms) | Medians (ms) |
+| --- | --- | --- | --- |
+| Mount to first row layout | 1438, 455, 1211, 776, 886 | 229, 113, 131, 152, 122 | 886 → 131 |
+| Store update to total layout | 304, 681, 341, 379, 1089 | 42, 46, 36, 19, 42 | 379 → 42 |
+
+- All five measured increments rendered 100 rows before and 1 after.
+  Swiping through the list reached the 100th product. Earlier and last-row
+  taps changed the total from 100,000 to 101,000 and 102,000. VirtualizedList
+  logged a slow-update warning after a 340,505 ms event gap during manual
+  testing. Real-device scrolling and network images remain unmeasured.
+- 22/22 Node tests passed. TypeScript, whitespace checks, checkout fixtures,
+  Expo Doctor (18/18) and Android export passed. No separate ESLint config.

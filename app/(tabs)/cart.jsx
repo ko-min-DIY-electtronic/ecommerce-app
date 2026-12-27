@@ -3,7 +3,7 @@ import {
   Text,
   StyleSheet,
   Pressable,
-  ScrollView,
+  FlatList,
   TouchableOpacity,
   ActivityIndicator,
 } from 'react-native';
@@ -12,25 +12,26 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import RemoteImage from '../../components/RemoteImage';
+import CartItemRow from '../../components/CartItemRow';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useCartStore } from '../../store/cartStore';
 import { useAuthStore } from '../../store/authStore';
 import { colors } from '../../constants/colors';
 import PageHeader from '../components/PageHeader';
 
+const renderCartItem = ({ item }) => <CartItemRow item={item} />;
+const cartItemKey = item => String(item.id);
+
 export default function Cart() {
   const router = useRouter();
-  const { items, updateQuantity, getTotalPrice } = useCartStore();
+  const items = useCartStore(state => state.items);
+  const getTotalPrice = useCartStore(state => state.getTotalPrice);
   const [isNavigating, setIsNavigating] = useState(false);
-  // console.log('items', items);
-  const { user } = useAuthStore();
+  const user = useAuthStore(state => state.user);
   const insets = useSafeAreaInsets();
-  const tabBarHeight = 60 + insets.bottom + 16;
-  // Check if user needs to authenticate (no user object means guest or not authenticated)
+  const listContent = useMemo(() => ({ paddingBottom: 60 + insets.bottom + 16 }), [insets.bottom]);
   const needsAuth = !user;
-  // Show auth modal for users who need to authenticate
   if (needsAuth) {
     return (
       <SafeAreaView style={styles.container}>
@@ -74,66 +75,17 @@ export default function Cart() {
           <Text style={styles.quantityLabel}>အရေအတွက် {items.length} ခု</Text>
         </View>
 
-        <ScrollView
+        <FlatList
           style={styles.cartList}
-          contentContainerStyle={{ paddingBottom: tabBarHeight }}
+          contentContainerStyle={listContent}
+          data={items}
+          renderItem={renderCartItem}
+          keyExtractor={cartItemKey}
+          initialNumToRender={8}
+          maxToRenderPerBatch={6}
+          windowSize={5}
           showsVerticalScrollIndicator={false}
-        >
-          {items.map((item) => (
-            <View key={item.id} style={styles.cartItem}>
-              {item.image ? (
-                <RemoteImage uri={item.image} style={styles.itemImage} accessibilityLabel={item.name} />
-              ) : (
-                <View style={[styles.itemImage, styles.placeholderImage]}>
-                  <Ionicons name="image-outline" size={24} color="#CCCCCC" />
-                </View>
-              )}
-              <View style={styles.itemInfo}>
-                <View style={styles.itemDetails}>
-                  <View style={{ flex: 1, marginRight: 10 }}>
-                    <Text style={styles.itemName} numberOfLines={2}>
-                      {item.name}
-                    </Text>
-                    <Text style={styles.itemPriceSmall}>
-                      MMK {item.price.toLocaleString()}
-                    </Text>
-                  </View>
-                  <Text style={styles.itemPrice}>
-                    MMK {(item.price * item.quantity).toLocaleString()}
-                  </Text>
-                </View>
-                <View style={styles.quantityRow}>
-                  <View style={styles.quantityContainer}>
-                    <Pressable
-                      style={styles.quantityButton}
-                      onPress={() => {
-                        updateQuantity(item.id, item.quantity - 1);
-                      }}
-                    >
-                      <Ionicons
-                        name="remove-circle-outline"
-                        size={22}
-                        color={colors.button.primary}
-                      />
-                    </Pressable>
-
-                    <Text style={styles.quantityText}>{item.quantity} ခု</Text>
-                    <Pressable
-                      style={styles.quantityButton}
-                      onPress={() => updateQuantity(item.id, item.quantity + 1)}
-                    >
-                      <Ionicons
-                        name="add-circle-outline"
-                        size={22}
-                        color={colors.button.primary}
-                      />
-                    </Pressable>
-                  </View>
-                </View>
-              </View>
-            </View>
-          ))}
-        </ScrollView>
+        />
 
         <View style={styles.totalSection}>
           <Text style={styles.totalLabel}>စုစုပေါင်း</Text>
@@ -192,56 +144,6 @@ const styles = StyleSheet.create({
   cartList: {
     flex: 1,
   },
-  cartItem: {
-    paddingVertical: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomColor: colors.border.light,
-    borderBottomWidth: 1,
-  },
-  itemImage: {
-    width: 80,
-    height: 80,
-    borderRadius: 12,
-    backgroundColor: '#F5F5F5',
-    marginRight: 16,
-  },
-  placeholderImage: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#EEEEEE',
-  },
-  itemInfo: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  itemDetails: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  itemName: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.text.primary,
-    marginBottom: 4,
-  },
-  itemWeight: {
-    fontSize: 14,
-    color: colors.text.primary,
-    marginBottom: 12,
-  },
-  itemPriceSmall: {
-    fontSize: 12,
-    color: colors.text.secondary,
-    marginTop: 2,
-  },
-  quantityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 8,
-  },
   quantityLabel: {
     fontFamily: 'NotoSansMyanmar-Regular',
     fontSize: 12,
@@ -249,38 +151,6 @@ const styles = StyleSheet.create({
     textShadowColor: 'rgba(0,0,0,0.5)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 2,
-  },
-  quantityContainer: {
-    borderRadius: 50,
-    width: '100%',
-    borderWidth: 1,
-    borderColor: '#E5E5E5',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  quantityButton: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  quantityButtonText: {
-    fontSize: 18,
-    color: '#000000',
-    fontWeight: 'bold',
-  },
-  quantityText: {
-    fontSize: 14,
-    marginHorizontal: 16,
-    color: '#000000',
-  },
-  itemPrice: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#000000',
   },
   totalSection: {
     flexDirection: 'row',
