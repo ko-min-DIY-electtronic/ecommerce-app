@@ -3,10 +3,8 @@ import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, router } from 'expo-router';
-import { getOrderDetail } from '../services/order/getOrderDetail';
-import handleGetProductById from '../services/products/getProductById';
-import { useCartStore } from '../store/cartStore';
-import Toast from 'react-native-toast-message';
+import { useReorder } from '../hooks/useReorder';
+import ReorderReview from '../components/ReorderReview';
 import { useOrderHistory } from '../hooks/useOrders';
 import { canReorder, filterOrders, orderDate, orderStatuses, statusLabel } from '../utils/orderHistory.mjs';
 import colors from '../constants/colors';
@@ -75,106 +73,15 @@ function HistoryList({ query }) {
   const list = useRef(null);
   const orders = useMemo(() => filterOrders(data, filter), [data, filter]);
   const refresh = () => refetch({ cancelRefetch: false });
-  const addItem = useCartStore(state => state.addItem);
-  const handleReorder = useCallback(async (orderId) => {
-    const session = useCartStore.getState().session;
-    try {
-      // console.log('Starting reorder for orderId:', orderId);
-      Toast.show({
-        type: 'info',
-        text1: 'လုပ်ဆောင်နေပါသည်',
-        text2: 'ပစ္စည်းများကို cart ထဲသို့ ထည့်နေပါသည်...',
-        autoHide: false,
-      });
-
-      const orderResponse = await getOrderDetail(orderId);
-      // console.log('Order Details Response:', orderResponse);
-
-      if (session !== useCartStore.getState().session) return Toast.hide();
-      if (!orderResponse.success || !orderResponse.data) {
-        throw new Error(
-          orderResponse.message || 'Failed to fetch order details',
-        );
-      }
-
-      const products = orderResponse.data.products;
-      // console.log('Products to reorder:', products);
-
-      let addedCount = 0;
-
-      // Add each product to cart
-      for (const item of products) {
-        try {
-          // console.log(`Fetching details for stockId: ${item.productCode}`);
-          // Fetch full product details to get current price and images
-          const productResponse = await handleGetProductById(item.productCode);
-
-          if (session !== useCartStore.getState().session) return Toast.hide();
-          if (productResponse.success && productResponse.data) {
-            // Check structured data based on ProductDetail usage: result.data.data.data
-            const productData =
-              productResponse.data.data?.data || productResponse.data.data;
-            // console.log(`Product data for ${item.productCode}:`, productData);
-
-            if (productData) {
-              const cartItem = {
-                id: productData._id,
-                productCode: productData.productCode || productData._id,
-                name: productData.name,
-                price: productData.retailUnitPrice,
-                image:
-                  productData.images?.[0]?.url ||
-                  'https://pub-e2d317c977e5422bbf6be2feb6800a10.r2.dev/komin.jpg',
-                retailUnitPrice: productData.retailUnitPrice,
-                wholeSale: productData.wholeSale || [],
-                unitWeight: productData.unitWeight || 0,
-              };
-
-              const qty = Number(item.quantity) || 1;
-              // console.log('Adding to cart:', cartItem, 'Quantity:', qty);
-
-              addItem(cartItem, qty);
-              addedCount++;
-            }
-          } else {
-            console.warn(`Could not fetch details for product ${item.stockId}`);
-          }
-        } catch (itemErr) {
-          console.error(`Error adding item ${item.stockId} to cart:`, itemErr);
-        }
-      }
-
-      Toast.hide();
-
-      if (addedCount > 0) {
-        Toast.show({
-          type: 'success',
-          text1: 'အောင်မြင်ပါသည်',
-          text2: `${addedCount} မျိုးကို cart ထဲသို့ ထည့်ပြီးပါပြီ`,
-        });
-
-        setTimeout(() => {
-          if (session === useCartStore.getState().session) router.push('/(tabs)/cart');
-        }, 100);
-      } else {
-        throw new Error('No products could be added to the cart.');
-      }
-    } catch (err) {
-      console.error('Reorder error:', err);
-      Toast.hide();
-      Toast.show({
-        type: 'error',
-        text1: 'အမှားဖြစ်သွားပါသည်',
-        text2: err.message || 'ပြန်လည်မှာယူရန် အဆင်မပြေပါ',
-      });
-    }
-  }, [addItem]);
+  const { state, actions } = useReorder();
+  const handleReorder = actions.start;
 
   const renderOrder = useCallback(({ item }) =>
     <OrderCard order={item} onReorder={handleReorder} />, [handleReorder]);
 
   return (
     <SafeAreaView style={styles.container}>
+      <ReorderReview state={state} actions={actions} />
       <PageHeader title="အော်ဒါ အနှစ်ချုပ်" showBackButton={true} />
       <View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>

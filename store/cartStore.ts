@@ -21,7 +21,15 @@ export interface CartItem {
 }
 
 type Product = Omit<CartItem, 'quantity' | 'price'> & { price?: number };
+interface ReorderBatch {
+  owner: string;
+  session: number;
+  revision: number;
+  additions: CartItem[];
+}
+
 interface CartStore {
+  applyReorder: (batch: ReorderBatch) => boolean;
   items: CartItem[];
   owner: string | null;
   revision: number;
@@ -64,6 +72,26 @@ export const useCartStore = create<CartStore>((set, get) => {
       const existing = items.find(row => row.id === item.id);
       if (existing) updateQuantity(existing.id, existing.quantity + quantity);
       else commit([...items, item]);
+    },
+
+    applyReorder: ({ owner, session, revision, additions }) => {
+      const current = get();
+      if (!current.ready || !owner || owner !== current.owner || session !== current.session ||
+          revision !== current.revision || !additions.length) return false;
+      const next = new Map(current.items.map(item => [String(item.id), item]));
+      const seen = new Set<string>();
+      for (const addition of additions) {
+        const key = String(addition.id);
+        if (seen.has(key) || !Number.isSafeInteger(addition.quantity) || addition.quantity <= 0) return false;
+        seen.add(key);
+        const combined = (next.get(key)?.quantity ?? 0) + addition.quantity;
+        // Use the latest metadata and price tiers for the entire combined line.
+        const item = cartItem(addition, combined);
+        if (!item) return false;
+        next.set(key, item);
+      }
+      commit([...next.values()]);
+      return true;
     },
 
     removeItem: id => get().updateQuantity(id, 0),

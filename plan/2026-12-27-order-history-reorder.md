@@ -49,3 +49,30 @@ Verified the unconfirmed KBZPay label, matching-reference navigation and a switc
 to a verified second order without that action. The API stores historical retail
 prices even for some wholesale totals. Suppress inconsistent per-line amounts
 instead of implying they add up to the recorded subtotal.
+
+### 7.3 results
+
+56/56 Node tests, TypeScript, JSX transpilation, diff checks and Android export
+passed. Expo Doctor reported 17/18 initially, then 18/18 on verbose retry with
+a bundled native module fetch warning. The local SDK dependency check also
+reported up to date. No dependency or project configuration changes.
+
+Android Expo Go on the same isolated Pixel 4, synthetic orders, 15 ms simulated
+GET latency, unique codes, one warmup then five alternating pairs per size.
+Times are median milliseconds from starting the legacy handler or new controller
+to the in-memory result, excluding buyer think time, navigation and disk flush.
+The preview time is included in the new total.
+
+| Products | Old add | New preview | New confirmed add | Product GETs old / new | Peak old / new |
+| --- | ---: | ---: | ---: | --- | --- |
+| 10 | 368 | 133 | 273 | 10 / 20 | 1 / 4 |
+| 20 | 637 | 168 | 376 | 20 / 40 | 1 / 4 |
+| 100 | 3018 | 787 | 1604 | 100 / 200 | 1 / 4 |
+
+One detail GET before, two now including confirmation. All orders use the
+review, even when fully available. This trades additional requests for a fresh
+stock and price check. No server-side reservation or production speed guarantee.
+The Android screen test used mock services and navigation. Verified a pending
+filter without reorder, separate available / missing / unreachable sections,
+cancel, reopen and confirm adding 4 of 10 with 2 already in cart and 6 in stock.
+One cart navigation with quantity 6. No live API, order POST or payment.
