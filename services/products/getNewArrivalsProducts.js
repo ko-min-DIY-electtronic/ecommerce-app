@@ -1,8 +1,11 @@
 import api from '../api';
 
-const handleGetNewArrivalsProducts = async () => {
+const handleGetNewArrivalsProducts = async ({ page, limit, signal } = {}) => {
   try {
-    const response = await api.get('/api/v1/stocks');
+    const response = await api.get('/api/v1/stocks', {
+      params: { page, limit },
+      signal,
+    });
     return {
       success: true,
       data: response.data,

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import {
   View,
   TextInput,
@@ -19,38 +19,17 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { router } from 'expo-router';
-import handleGetAllCategory from '../../services/products/getAllCategory';
+import { useCategories } from '../../hooks/useCatalog';
 import Navbar from '../components/Navbar';
 import colors from '../../constants/colors';
 
 export default function Search() {
   const [itemName, setItemName] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
-  const [categories, setCategories] = useState([]);
+  const { data: categories = [] } = useCategories();
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
   const insets = useSafeAreaInsets();
   const tabBarHeight = 60 + insets.bottom + 16;
-
-  const loadCategories = async () => {
-    try {
-      const response = await handleGetAllCategory();
-      if (response.success) {
-        const categoryOptions = response.data.data.items.map((item, index) => ({
-          id: item._id || index + 1,
-          name: item.category,
-          value: item.category,
-        }));
-        setCategories(categoryOptions);
-      }
-    } catch (error) {
-
-      console.error('Error loading categories:', error);
-    }
-  };
-
-  useEffect(() => {
-    loadCategories();
-  }, []);
 
   const handleSearch = async () => {
     if (!itemName.trim() && !selectedCategory) {
@@ -163,7 +142,7 @@ export default function Search() {
                     key={category.id}
                     style={styles.dropdownItem}
                     onPress={() => {
-                      setSelectedCategory(category.value);
+                      setSelectedCategory(category.name);
                       setShowCategoryDropdown(false);
                     }}
                   >

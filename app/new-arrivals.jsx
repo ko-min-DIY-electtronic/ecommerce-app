@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -14,50 +14,16 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import handleGetNewArrivalsProducts from '../services/products/getNewArrivalsProducts';
+import { useCatalog } from '../hooks/useCatalog';
+import CatalogFooter from '../components/CatalogFooter';
 import { Ionicons } from '@expo/vector-icons';
 
 export default function NewArrivalsPage() {
   const insets = useSafeAreaInsets();
   const headerHeight = 56 + insets.top; // Approximate header height (padding + content + safe area)
   const [searchQuery, setSearchQuery] = useState('');
-  const [products, setProducts] = useState([]);
-  const [filteredProducts, setFilteredProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    const fetchNewArrivals = async () => {
-      try {
-        setLoading(true);
-        const result = await handleGetNewArrivalsProducts();
-        if (result.success) {
-          setProducts(result.data.data);
-          setFilteredProducts(result.data.data);
-        } else {
-          setError(result.error);
-        }
-      } catch (err) {
-        setError('Failed to fetch new arrivals');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchNewArrivals();
-  }, []);
-
-  const handleSearch = (query) => {
-    setSearchQuery(query);
-    if (query.trim() === '') {
-      setFilteredProducts(products);
-    } else {
-      const filtered = products.filter((product) =>
-        product.name.toLowerCase().includes(query.toLowerCase())
-      );
-      setFilteredProducts(filtered);
-    }
-  };
+  const { products, total, isLoading: loading, error, loadMore, footer } =
+    useCatalog(['arrivals'], { filter: searchQuery });
 
   const handleProductPress = (productId) => {
     router.push(`/product/${productId}`);
@@ -106,19 +72,22 @@ export default function NewArrivalsPage() {
     <SafeAreaView style={styles.container}>
       <PageHeader
         title="အသစ်ရောက် ပစ္စည်းများ"
-        rightContent={`ပစ္စည်း ${filteredProducts.length} ခု`}
+        rightContent={total == null ? null : `ပစ္စည်း ${total} ခု`}
       />
 
-      <View style={{ paddingTop: headerHeight }}>
+      <View style={{ flex: 1, paddingTop: headerHeight }}>
         <SearchBar
           placeholder="အသစ်ရောက် ပစ္စည်းတွေရှာမယ်"
           value={searchQuery}
-          onChangeText={handleSearch}
+          onChangeText={setSearchQuery}
           hintText="* မိမိရှာလိုတဲ့ ပစ္စည်း အမျိုးအစားရဲ့ နာမည် (သို့) စကားလုံး အချို့ကို ရိုက်ပြီးရှာနိုင်ပါတယ်"
         />
 
         <FlatList
-          data={filteredProducts}
+          data={products}
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.5}
+          ListFooterComponent={<CatalogFooter {...footer} />}
           renderItem={renderProduct}
           keyExtractor={(item) => item._id.toString()}
           numColumns={2}

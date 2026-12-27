@@ -14,74 +14,36 @@ import {
 } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import handleGetStocks from '../services/products/getStocks';
+import { useCatalog } from '../hooks/useCatalog';
+import CatalogFooter from '../components/CatalogFooter';
 import Navbar from './components/Navbar';
 import ProductCard from './components/ProductCard';
 
 export default function Search() {
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [hasSearched, setHasSearched] = useState(false);
+  const [debounced, setDebounced] = useState('');
   const insets = useSafeAreaInsets();
   const tabBarHeight = 60 + insets.bottom + 16;
-  const searchTimeoutRef = useRef(null);
   const searchInputRef = useRef(null);
+  const term = searchQuery.trim();
+  const hasSearched = Boolean(term);
+  const ready = hasSearched && term === debounced;
 
-  // Debounced search function
-  const performSearch = async (query) => {
-    if (!query.trim()) {
-      setSearchResults([]);
-      setHasSearched(false);
-      setIsSearching(false);
+  // Debounce search - wait 500ms after user stops typing.
+  useEffect(() => {
+    if (!term) {
+      setDebounced('');
       return;
     }
+    const timer = setTimeout(() => setDebounced(term), 500);
+    return () => clearTimeout(timer);
+  }, [term]);
 
-    setIsSearching(true);
-    setHasSearched(true);
-
-    try {
-      const response = await handleGetStocks({ name: query.trim() });
-
-      if (response.success) {
-        setSearchResults(response.data || []);
-      } else {
-        setSearchResults([]);
-      }
-    } catch (error) {
-      console.error('Search error:', error);
-      setSearchResults([]);
-    } finally {
-      setIsSearching(false);
-    }
-  };
-
-  // Handle search input with debouncing
-  const handleSearchChange = (text) => {
-    setSearchQuery(text);
-
-    // Clear previous timeout
-    if (searchTimeoutRef.current) {
-      clearTimeout(searchTimeoutRef.current);
-    }
-
-    // If empty, clear results immediately
-    if (!text.trim()) {
-      setSearchResults([]);
-      setHasSearched(false);
-      setIsSearching(false);
-      return;
-    }
-
-    // Set loading state
-    setIsSearching(true);
-    setHasSearched(true);
-
-    // Debounce search - wait 500ms after user stops typing
-    searchTimeoutRef.current = setTimeout(() => {
-      performSearch(text);
-    }, 500);
-  };
+  // Changing the key detaches stale results while the next term is pending.
+  const { products, total, isLoading, error, refetch, loadMore, footer } =
+    useCatalog(['search', ready ? term : '', ''], { enabled: ready });
+  const searchResults = ready ? products : [];
+  const isSearching = hasSearched && (!ready || isLoading);
 
   // Focus search input when component mounts
   useEffect(() => {
@@ -92,27 +54,14 @@ export default function Search() {
       }
     }, 100);
 
-    return () => {
-      clearTimeout(timer);
-      if (searchTimeoutRef.current) {
-        clearTimeout(searchTimeoutRef.current);
-      }
-    };
+    return () => clearTimeout(timer);
   }, []);
 
   const handleProductPress = (productId) => {
     router.push(`/product/${productId}`);
   };
 
-  const handleClearSearch = () => {
-    setSearchQuery('');
-    setSearchResults([]);
-    setHasSearched(false);
-    setIsSearching(false);
-    if (searchTimeoutRef.current) {
-      clearTimeout(searchTimeoutRef.current);
-    }
-  };
+  const handleClearSearch = () => setSearchQuery('');
 
   const renderProductCard = ({ item }) => (
     <View style={styles.productItem}>
@@ -136,6 +85,14 @@ export default function Search() {
           <ActivityIndicator size="large" color="#666666" />
           <Text style={styles.emptyText}>ရှာဖွေနေသည်...</Text>
         </View>
+      );
+    }
+
+    if (ready && error) {
+      return (
+        <TouchableOpacity style={styles.emptyContainer} onPress={() => refetch()}>
+          <Text style={styles.emptyText}>ပြန်လည်ကြိုးစားမယ်</Text>
+        </TouchableOpacity>
       );
     }
 
@@ -181,7 +138,7 @@ export default function Search() {
               placeholder="လိုချင်တဲ့ ပစ္စည်းတွေ ရှာမယ်"
               placeholderTextColor="#666666"
               value={searchQuery}
-              onChangeText={handleSearchChange}
+              onChangeText={setSearchQuery}
               autoFocus={true}
               editable={true}
               returnKeyType="search"
@@ -199,7 +156,7 @@ export default function Search() {
         {hasSearched && searchResults.length > 0 && (
           <View style={styles.resultsHeader}>
             <Text style={styles.resultsTitle}>
-              {searchResults.length} ခု ရှာတွေ့ပါပြီ
+              {total} ခု ရှာတွေ့ပါပြီ
             </Text>
           </View>
         )}
@@ -208,6 +165,9 @@ export default function Search() {
         {hasSearched && searchResults.length > 0 ? (
           <FlatList
             data={searchResults}
+            onEndReached={loadMore}
+            onEndReachedThreshold={0.5}
+            ListFooterComponent={<CatalogFooter {...footer} />}
             renderItem={renderProductCard}
             keyExtractor={(item) => item._id.toString()}
             numColumns={2}

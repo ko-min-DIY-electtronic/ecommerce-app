@@ -1,9 +1,10 @@
 import api from '../api';
 
-const handleGetProductsByTag = async (tag) => {
+const handleGetProductsByTag = async (tag, { page, limit, signal } = {}) => {
     try {
         const response = await api.get('/api/v1/stocks', {
-            params: { tags: tag },
+          params: { tags: tag, page, limit },
+          signal,
         });
         return {
             success: true,

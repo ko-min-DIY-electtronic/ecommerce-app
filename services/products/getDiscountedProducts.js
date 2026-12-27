@@ -1,9 +1,10 @@
 import api from '../api';
 
-const handleGetDiscountedProducts = async () => {
+const handleGetDiscountedProducts = async ({ page, limit, signal } = {}) => {
     try {
         const response = await api.get('/api/v1/stocks', {
-            params: { isDiscounted: true },
+          params: { isDiscounted: true, page, limit },
+          signal,
         });
         return {
             success: true,

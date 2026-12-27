@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { useLocalSearchParams, router } from 'expo-router';
 import {
   View,
@@ -17,7 +17,8 @@ import ProductCard from '../components/ProductCard';
 import PageHeader from '../components/PageHeader';
 import SearchBar from '../components/SearchBar';
 import LoadingState from '../components/LoadingState';
-import handleGetByTag from '../../services/products/getByTag';
+import { useCatalog } from '../../hooks/useCatalog';
+import CatalogFooter from '../../components/CatalogFooter';
 import getSectionTitle from '../../utils/getSectionTitle';
 import colors from '../../constants/colors';
 
@@ -46,58 +47,10 @@ export default function Collection() {
   const headerHeight = 56 + insets.top;
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [products, setProducts] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState(null);
-
   const { tag } = useLocalSearchParams();
   const title = getSectionTitle(tag) || 'Collection';
-
-  const fetchProductsBytag = useCallback(async () => {
-    if (!tag) return;
-
-    try {
-      setIsLoading(true);
-      setError(null);
-      const response = await handleGetByTag(tag);
-
-      if (response.success) {
-        const transformedProducts = (response.data?.data?.data || []).map((item) => ({
-          id: item._id,
-          name: item.name,
-          price: item.retailUnitPrice,
-          image: item.images?.[0]?.url,
-          productCode: item.productCode,
-          stockQuantity: item.stockQuantity,
-          description: item.description,
-          tag: item.tag,
-          isDiscounted: item.isDiscounted,
-          discountPercentage: item.discountPercentage,
-          tags: item.tags,
-        }));
-        setProducts(transformedProducts);
-      } else {
-        setError(response.error || 'Failed to fetch products');
-      }
-    } catch (err) {
-      setError('Internal server error');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [tag]);
-
-  useEffect(() => {
-    fetchProductsBytag();
-  }, [fetchProductsBytag]);
-
-  const filteredProducts = useMemo(() => {
-    if (!searchQuery.trim()) return products;
-    const query = searchQuery.toLowerCase();
-    return products.filter((product) =>
-      product.name.toLowerCase().includes(query) ||
-      product.productCode?.toLowerCase().includes(query)
-    );
-  }, [products, searchQuery]);
+  const { products, total, isLoading, error, refetch, loadMore, footer } =
+    useCatalog(['tag', tag], { filter: searchQuery, enabled: Boolean(tag) });
 
   const handleProductPress = useCallback((productCode) => {
     router.push(`/product/${productCode}`);
@@ -106,14 +59,14 @@ export default function Collection() {
   const renderProduct = useCallback(({ item }) => (
     <View style={styles.productItem}>
       <ProductCard
-        id={item.id}
+        id={item.productCode}
         name={item.name}
-        price={item.price}
-        image={item.image}
+        price={item.retailUnitPrice}
+        image={item.images?.[0]?.url}
         isDiscounted={item.isDiscounted}
         discountPercentage={item.discountPercentage}
         tags={item.tags}
-        onPress={() => handleProductPress(item.productCode)}
+        onPress={handleProductPress}
       />
     </View>
   ), [handleProductPress]);
@@ -122,7 +75,7 @@ export default function Collection() {
     <SafeAreaView style={styles.container}>
       <PageHeader
         title={title}
-        rightContent={!isLoading && !error ? `ပစ္စည်း ${filteredProducts.length} ခု` : null}
+        rightContent={!isLoading && !error && total != null ? `ပစ္စည်း ${total} ခု` : null}
         sticky={true}
         showBackButton={true}
       />
@@ -133,7 +86,7 @@ export default function Collection() {
         <ErrorState
           headerHeight={headerHeight}
           error={error}
-          onRetry={fetchProductsBytag}
+          onRetry={() => refetch()}
         />
       ) : (
         <View style={{ paddingTop: headerHeight, flex: 1 }}>
@@ -146,14 +99,17 @@ export default function Collection() {
           />
 
           <FlatList
-            data={filteredProducts}
+            data={products}
+            onEndReached={loadMore}
+            onEndReachedThreshold={0.5}
+            ListFooterComponent={<CatalogFooter {...footer} />}
             renderItem={renderProduct}
-            keyExtractor={(item) => item.id}
+            keyExtractor={(item) => String(item._id ?? item.productCode)}
             numColumns={2}
             columnWrapperStyle={styles.row}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
-            ListEmptyComponent={EmptyState}
+            ListEmptyComponent={footer.loading || footer.retry ? null : EmptyState}
           />
         </View>
       )}

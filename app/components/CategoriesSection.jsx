@@ -8,8 +8,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { router } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
-import handleGetAllCategory from '../../services/products/getAllCategory';
+import { useCategories } from '../../hooks/useCatalog';
 import colors from '../../constants/colors';
 import Button from './Button';
 
@@ -30,35 +29,10 @@ const CategoryItem = ({ name, slug }) => {
 // --- Main Component ---
 
 export default function CategoriesSection() {
-  // Use TanStack Query for categories fetching
-  const {
-    data: categories,
-    isLoading,
-    isError,
-  } = useQuery({
-    queryKey: ['all-categories'],
-    queryFn: async () => {
-      const response = await handleGetAllCategory();
-      if (response && response.success) {
-        // Transform API response
-        return response.data.data.items
-          .slice(0, 10)
-          .map((item, index) => ({
-            id: index + 1,
-            name: item.category,
-            slug: item.category,
-          }));
-      }
-      throw new Error(response?.error || 'Failed to load categories');
-    },
-    staleTime: 10 * 60 * 1000, // 10 minutes
-  });
+  const { data, isLoading } = useCategories();
+  const categories = data?.slice(0, 10);
 
   if (!isLoading && !categories?.length) return null;
-
-  if (isError) {
-    return null;
-  }
 
   return (
     <View style={styles.section}>
@@ -81,8 +55,8 @@ export default function CategoriesSection() {
         <FlatList
           horizontal
           data={categories}
-          keyExtractor={(item) => item.slug}
-          renderItem={({ item }) => <CategoryItem name={item.name} slug={item.slug} />}
+          keyExtractor={(item) => String(item.id)}
+          renderItem={({ item }) => <CategoryItem name={item.name} slug={item.name} />}
           initialNumToRender={4}
           windowSize={3}
           showsHorizontalScrollIndicator={false}

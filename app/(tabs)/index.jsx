@@ -20,8 +20,6 @@ import PromotionalBanner from '../components/PromotionalBanner';
 import CategoriesSection from '../components/CategoriesSection';
 import ProductSection from '../components/ProductSection';
 import handleGetTags from '../../services/products/getTags';
-import handleGetProductsByTag from '../../services/products/getProductsByTag';
-import handleGetDiscountedProducts from '../../services/products/getDiscountedProducts';
 import colors from '../../constants/colors';
 import getSectionTitle from '../../utils/getSectionTitle';
 
@@ -29,7 +27,7 @@ import getSectionTitle from '../../utils/getSectionTitle';
 const NAVBAR_HEIGHT = 80;
 const TABBAR_FIXED_HEIGHT = 60;
 const HOME_KEYS = new Set([
-  'product-tags', 'banners', 'all-categories', 'products-discounted', 'products-by-tag',
+  'product-tags', 'banners', 'all-categories',
 ]);
 
 const HomeHeader = memo(function HomeHeader() {
@@ -48,12 +46,10 @@ const HomeHeader = memo(function HomeHeader() {
 });
 
 const HomeSection = memo(function HomeSection({ tag }) {
-  const discount = tag === 'discount';
   return (
     <ProductSection
       title={getSectionTitle(tag)}
-      queryKey={discount ? ['products-discounted'] : ['products-by-tag', tag]}
-      fetchDataFn={discount ? handleGetDiscountedProducts : () => handleGetProductsByTag(tag)}
+      source={['tag', tag]}
       onSeeAllPress={() => router.push({ pathname: '/section/[tag]', params: { tag } })}
     />
   );
@@ -83,7 +79,8 @@ export default function Home() {
     setRefreshing(true);
     try {
       await client.invalidateQueries({
-        predicate: ({ queryKey }) => HOME_KEYS.has(queryKey[0]),
+        predicate: ({ queryKey }) => HOME_KEYS.has(queryKey[0])
+          || (queryKey[0] === 'catalog' && queryKey[1] === 'tag'),
         refetchType: 'active',
       });
     } finally {

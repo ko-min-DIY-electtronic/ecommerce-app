@@ -9,54 +9,18 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState, useEffect } from 'react';
-import handleGetStocks from '../services/products/getStocks';
+import { useCatalog } from '../hooks/useCatalog';
+import CatalogFooter from '../components/CatalogFooter';
 import ProductCard from './components/ProductCard';
 import PageHeader from './components/PageHeader';
 import colors from '../constants/colors';
 
 export default function SearchResults() {
   const { query, category } = useLocalSearchParams();
-  const [searchResults, setSearchResults] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const { products: searchResults, isLoading: loading, error, refetch, loadMore, footer } =
+    useCatalog(['search', query?.trim() || '', category || '']);
   const insets = useSafeAreaInsets();
   const headerHeight = 56 + insets.top;
-
-  useEffect(() => {
-    fetchSearchResults();
-  }, [query, category]);
-
-  const fetchSearchResults = async () => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      const searchParams = {};
-      if (query) {
-        searchParams.name = query;
-      }
-      if (category) {
-        searchParams.category = category;
-      }
-
-      const response = await handleGetStocks(searchParams);
-
-      if (response.success) {
-        setSearchResults(response.data);
-      } else {
-        setError(response.message);
-        setSearchResults([]);
-      }
-    } catch (error) {
-      console.error('Search error:', error);
-      setError('ရှာဖွေမှုတွင်အမှားတစ်ခုဖြစ်ပွားခဲ့သည်');
-      setSearchResults([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
 
   const handleProductPress = (productId) => {
     // console.log('productId', productId);
@@ -101,7 +65,7 @@ export default function SearchResults() {
             <Text style={styles.errorSubtext}>{error}</Text>
             <TouchableOpacity
               style={styles.retryButton}
-              onPress={fetchSearchResults}
+              onPress={() => refetch()}
             >
               <Text style={styles.retryButtonText}>ပြန်လည်ကြိုးစားမယ်</Text>
             </TouchableOpacity>
@@ -109,6 +73,9 @@ export default function SearchResults() {
         ) : searchResults.length > 0 ? (
           <FlatList
             data={searchResults}
+            onEndReached={loadMore}
+            onEndReachedThreshold={0.5}
+            ListFooterComponent={<CatalogFooter {...footer} />}
             renderItem={renderProductCard}
             keyExtractor={(item) => item._id.toString()}
             numColumns={2}

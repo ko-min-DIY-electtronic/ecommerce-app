@@ -37,6 +37,7 @@ export interface StocksResponse {
   success: boolean;
   message: string;
   data: StockItem[];
+  pagination?: { page: number; totalPages: number; totalCount: number; hasNextPage: boolean };
 }
 
 export interface SearchParams {
@@ -45,7 +46,8 @@ export interface SearchParams {
 }
 
 const handleGetStocks = async (
-  searchParams: SearchParams = {}
+  searchParams: SearchParams = {},
+  { page, limit, signal }: { page?: number; limit?: number; signal?: AbortSignal } = {}
 ): Promise<StocksResponse> => {
   try {
     const params = new URLSearchParams();
@@ -63,21 +65,27 @@ const handleGetStocks = async (
       params.append('name', searchParams.name);
     }
 
+    if (page) params.append('page', String(page));
+    if (limit) params.append('limit', String(limit));
+
     const response = await api.get(
-      `/api/v1/stocks/filter/advanced?${params.toString()}`
+      `/api/v1/stocks/filter/advanced?${params.toString()}`, { signal }
     );
 
     // Handle the new response structure: response.data.data.stocks
     const stocks =
-      response.data?.data?.stocks || response.data?.stocks || response.data || [];
+      response.data?.data?.stocks ?? response.data?.stocks ?? response.data?.data ?? response.data;
+    if (response.data?.success === false || !Array.isArray(stocks)) {
+      throw new Error(response.data?.message || 'Invalid stock results');
+    }
 
     return {
       success: true,
       message: response.data?.message || 'Stocks retrieved successfully.',
       data: stocks,
+      pagination: response.data?.pagination ?? response.data?.data?.pagination,
     };
   } catch (error) {
-    console.error('Error fetching stocks:', error);
     return {
       success: false,
       message:

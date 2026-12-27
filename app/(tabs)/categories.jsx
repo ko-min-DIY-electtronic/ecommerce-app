@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useMemo, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -15,7 +15,7 @@ import {
 } from 'react-native-safe-area-context';
 import PageHeader from '../components/PageHeader';
 import SearchBar from '../components/SearchBar';
-import handleGetAllCategory from '../../services/products/getAllCategory';
+import { useCategories } from '../../hooks/useCatalog';
 import colors from '../../constants/colors';
 import LoadingState from '../components/LoadingState';
 // import { FlashList } from '@shopify/flash-list';
@@ -78,41 +78,8 @@ export default function Categories() {
   const headerHeight = 56 + insets.top;
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [categories, setCategories] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const { data: categories = [], isLoading, error, refetch } = useCategories();
   const lastPressTime = useRef(0);
-
-  useEffect(() => {
-    fetchCategories();
-  }, []);
-
-  const fetchCategories = async () => {
-    try {
-      setIsLoading(true);
-      setError(null);
-      const response = await handleGetAllCategory();
-      // console.log(response);
-
-      if (response.success) {
-        const transformedCategories = (response.data?.data?.items || []).map(
-          (item, index) => ({
-            id: index + 1,
-            name: item.category,
-            itemCount: item.totalStockItems,
-          }),
-        );
-        setCategories(transformedCategories);
-      } else {
-        const errMsg = response.error || 'Failed to fetch categories';
-        setError(errMsg);
-      }
-    } catch (err) {
-      setError('Internal server error');
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   const filteredCategories = useMemo(() => {
     if (!searchQuery.trim()) return categories;
@@ -141,11 +108,11 @@ export default function Categories() {
 
       {isLoading ? (
         <LoadingState headerHeight={headerHeight} />
-      ) : error ? (
+      ) : error && !categories.length ? (
         <ErrorState
           headerHeight={headerHeight}
-          error={error}
-          onRetry={fetchCategories}
+          error={error.message}
+          onRetry={() => refetch()}
         />
       ) : (
         <View style={{ paddingTop: headerHeight, flex: 1 }}>

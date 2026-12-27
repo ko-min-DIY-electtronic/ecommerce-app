@@ -8,14 +8,14 @@ import {
     Dimensions,
 } from 'react-native';
 import { router } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
+import { useCatalog } from '../../hooks/useCatalog';
+import CatalogFooter from '../../components/CatalogFooter';
 import ProductCard from './ProductCard';
 import Button from './Button';
 import colors from '../../constants/colors';
 
 // --- Constants ---
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const DISPLAY_LIMIT = 50;
 
 const openProduct = (productCode) => {
     router.push({ pathname: '/product/[id]', params: { id: productCode } });
@@ -44,28 +44,12 @@ function renderProduct({ item }) {
 
 export default function ProductSection({
     title,
-    queryKey,
-    fetchDataFn,
+    source,
     onSeeAllPress,
     refreshTrigger,
     onLoadingChange
 }) {
-    // Use TanStack Query for products fetching
-    const {
-        data: products,
-        isLoading,
-        refetch,
-    } = useQuery({
-        queryKey,
-        queryFn: async () => {
-            const result = await fetchDataFn();
-            if (result && result.success && result.data?.data) {
-                return result.data.data.slice(0, DISPLAY_LIMIT);
-            }
-            throw new Error(result?.error || `Failed to fetch ${queryKey.join('-')}`);
-        },
-        staleTime: 5 * 60 * 1000, // 5 minutes
-    });
+    const { products, isLoading, refetch, loadMore, footer } = useCatalog(source, { preview: true });
 
     // Notify parent of loading state changes
     useEffect(() => {
@@ -100,7 +84,7 @@ export default function ProductSection({
                 )}
             </View>
 
-            {isLoading && !products ? (
+            {isLoading ? (
                 <View style={styles.loadingContainer}>
                     <ActivityIndicator size="small" color={colors.primary} />
                     <Text style={styles.loadingText}>ခနစောင့်ပါ...</Text>
@@ -109,6 +93,9 @@ export default function ProductSection({
                 <FlatList
                     horizontal
                     data={products}
+                    onEndReached={loadMore}
+                    onEndReachedThreshold={0.5}
+                    ListFooterComponent={<CatalogFooter {...footer} />}
                     renderItem={renderProduct}
                     keyExtractor={productKey}
                     initialNumToRender={4}
