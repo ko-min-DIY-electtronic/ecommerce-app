@@ -148,6 +148,7 @@ const styles = StyleSheet.create({
   },
   productInfo: {
     padding: 12,
+    paddingBottom: 4,
     flex: 1,
   },
   productName: {
@@ -158,7 +159,8 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   priceContainer: {
-    height: 30,
+    // Keep the original 42 dp price area including padding, expanding for large fonts.
+    minHeight: 38,
     flexDirection: 'column',
   },
   productPrice: {
