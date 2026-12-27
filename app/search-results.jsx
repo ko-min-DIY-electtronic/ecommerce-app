@@ -2,17 +2,15 @@ import {
   View,
   Text,
   StyleSheet,
-  FlatList,
   ActivityIndicator,
   TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useCatalog } from '../hooks/useCatalog';
 import { searchSource } from '../utils/searchTiming.mjs';
-import CatalogFooter from '../components/CatalogFooter';
-import ProductCard from './components/ProductCard';
+import SearchProductGrid from '../components/SearchProductGrid';
 import PageHeader from './components/PageHeader';
 import colors from '../constants/colors';
 
@@ -22,25 +20,6 @@ export default function SearchResults() {
     useCatalog(searchSource(query || '', category || ''));
   const insets = useSafeAreaInsets();
   const headerHeight = 56 + insets.top;
-
-  const handleProductPress = (productId) => {
-    // console.log('productId', productId);
-    router.push(`/product/${productId}`);
-  };
-
-  const renderProductCard = ({ item }) => (
-    <View style={styles.productItem}>
-      <ProductCard
-        id={item._id}
-        name={item.name}
-        price={item.retailUnitPrice}
-        isDiscounted={item.isDiscounted}
-        discountPercentage={item.discountPercentage}
-        image={item.images?.[0]?.url}
-        onPress={() => handleProductPress(item.productCode)}
-      />
-    </View>
-  );
 
   if (loading) {
     return (
@@ -72,17 +51,11 @@ export default function SearchResults() {
             </TouchableOpacity>
           </View>
         ) : searchResults.length > 0 ? (
-          <FlatList
-            data={searchResults}
-            onEndReached={loadMore}
-            onEndReachedThreshold={0.5}
-            ListFooterComponent={<CatalogFooter {...footer} />}
-            renderItem={renderProductCard}
-            keyExtractor={(item) => item._id.toString()}
-            numColumns={2}
-            contentContainerStyle={styles.productList}
-            columnWrapperStyle={styles.productRow}
-            showsVerticalScrollIndicator={false}
+          <SearchProductGrid
+            products={searchResults}
+            loadMore={loadMore}
+            loading={footer.loading}
+            retry={footer.retry}
           />
         ) : (
           <View style={styles.noResultsContainer}>
@@ -122,17 +95,6 @@ const styles = StyleSheet.create({
     marginTop: 16,
     fontSize: 16,
     color: '#666666',
-  },
-  productList: {
-    padding: 16,
-
-  },
-  productRow: {
-    justifyContent: 'space-between',
-  },
-  productItem: {
-    width: '48%',
-    marginBottom: 16,
   },
   noResultsContainer: {
     flex: 1,

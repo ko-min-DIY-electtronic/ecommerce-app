@@ -4,7 +4,6 @@ import {
   Text,
   TextInput,
   StyleSheet,
-  FlatList,
   ActivityIndicator,
   TouchableOpacity,
 } from 'react-native';
@@ -13,13 +12,11 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCatalog } from '../hooks/useCatalog';
 import { scheduleSearch, searchSource } from '../utils/searchTiming.mjs';
-import CatalogFooter from '../components/CatalogFooter';
+import SearchProductGrid from '../components/SearchProductGrid';
 import Navbar from './components/Navbar';
-import ProductCard from './components/ProductCard';
 
 export default function Search() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -52,26 +49,7 @@ export default function Search() {
     return () => clearTimeout(timer);
   }, []);
 
-  const handleProductPress = (productId) => {
-    router.push(`/product/${productId}`);
-  };
-
   const handleClearSearch = () => setSearchQuery('');
-
-  const renderProductCard = ({ item }) => (
-    <View style={styles.productItem}>
-      <ProductCard
-        id={item._id}
-        name={item.name}
-        price={item.retailUnitPrice}
-        image={item.images?.[0]?.url}
-        isDiscounted={item.isDiscounted}
-        discountPercentage={item.discountPercentage}
-        tags={item.tags}
-        onPress={() => handleProductPress(item.productCode || item._id)}
-      />
-    </View>
-  );
 
   const renderEmptyState = () => {
     if (isSearching) {
@@ -158,20 +136,12 @@ export default function Search() {
 
         {/* Product List or Empty State */}
         {hasSearched && searchResults.length > 0 ? (
-          <FlatList
-            data={searchResults}
-            onEndReached={loadMore}
-            onEndReachedThreshold={0.5}
-            ListFooterComponent={<CatalogFooter {...footer} />}
-            renderItem={renderProductCard}
-            keyExtractor={(item) => item._id.toString()}
-            numColumns={2}
-            contentContainerStyle={[
-              styles.productList,
-              { paddingBottom: tabBarHeight },
-            ]}
-            columnWrapperStyle={styles.productRow}
-            showsVerticalScrollIndicator={false}
+          <SearchProductGrid
+            products={searchResults}
+            loadMore={loadMore}
+            loading={footer.loading}
+            retry={footer.retry}
+            paddingBottom={tabBarHeight}
           />
         ) : (
           <View style={styles.emptyStateContainer}>{renderEmptyState()}</View>
@@ -232,16 +202,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#666666',
     fontWeight: '500',
-  },
-  productList: {
-    padding: 16,
-  },
-  productRow: {
-    justifyContent: 'space-between',
-  },
-  productItem: {
-    width: '48%',
-    marginBottom: 16,
   },
   emptyStateContainer: {
     flex: 1,
