@@ -9,6 +9,8 @@ import * as SplashScreen from 'expo-splash-screen';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { toastConfig } from '../services/utils/toastConfig';
 import { storefrontOrigin } from '../utils/storefrontConfig';
+import { watchOrders } from '../utils/orderHistory.mjs';
+import { useCheckoutStore } from '../store/checkoutStore';
 import { useCartStore } from '../store/cartStore';
 import { initializeShopping, useAuthStore, registerUnauthorizedRedirect } from '../store/authStore';
 
@@ -80,6 +82,7 @@ const TAB_BAR_OPTIONS = {
 
 export default function RootLayout() {
   const pathname = usePathname();
+  useEffect(() => watchOrders(queryClient, useCartStore, useCheckoutStore), []);
   useEffect(() => useCartStore.subscribe((cart, previous) => {
     if (cart.session !== previous.session) {
       queryClient.removeQueries({ queryKey: ['addresses', previous.owner, previous.session] });

@@ -12,7 +12,9 @@ export interface OrderHistoryResponse {
 
 export interface Order {
   _id: string;
-  totalAmount: number;
+  totalAmount?: number;
+  finalAmount?: number;
+  userId?: string | { _id: string };
   status: string;
   platform: string;
   paymentMethod: string;
@@ -42,7 +44,6 @@ export const getOrderHistory = async (): Promise<OrderHistoryResponse> => {
       data: response.data.data || response.data,
     };
   } catch (error: any) {
-    console.error('Error fetching order history:', error);
 
     // Handle 401 specifically
     if (error.response?.status === 401) {
