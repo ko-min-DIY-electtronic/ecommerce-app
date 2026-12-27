@@ -85,6 +85,20 @@ export default function TermsAndConditions() {
           </View>
         </View>
 
+        <View style={[styles.noticeCard, styles.deliveryNotice]}>
+          <View style={styles.noticeHeader}>
+            <View style={[styles.noticeIcon, { backgroundColor: '#FF3B30' }]}>
+              <Text style={styles.badgeText}>၃</Text>
+            </View>
+            <Text style={[styles.noticeTitle, styles.deliveryTitle]}>
+              ပို့ဆောင်ခနှင့် ပတ်သက်၍
+            </Text>
+          </View>
+          <Text style={styles.deliveryText}>
+            ပို့ဆောင်သူထံ ပို့ခတိုက်ရိုက်ပေးရမည့် အော်ဒါများတွင် Delivery ပို့ဆောင်ခ ထည့်မတွက်ထားပါ။ ပစ္စည်းလက်ခံချိန်တွင် ပို့ဆောင်သူထံ ပေးချေရပါမည်။
+          </Text>
+        </View>
+
         {/* Disclaimer */}
         <View style={styles.disclaimer}>
           <Text style={styles.disclaimerText}>
@@ -223,6 +237,21 @@ const styles = StyleSheet.create({
     fontFamily: 'NotoSansMyanmar-Regular',
     color: colors.black,
     fontWeight: '600',
+  },
+  deliveryNotice: {
+    backgroundColor: '#FFF7E1',
+    borderWidth: 1,
+    borderColor: '#F4D898',
+  },
+  deliveryTitle: {
+    color: '#65420B',
+  },
+  deliveryText: {
+    marginTop: 8,
+    color: '#65420B',
+    fontFamily: 'NotoSansMyanmar-Regular',
+    fontSize: 14,
+    lineHeight: 28,
   },
   disclaimer: {
     paddingHorizontal: 40,
