@@ -24,8 +24,8 @@ export async function paymentOptions(owner, getProfile, getSwitches) {
   };
 }
 
-function validReview(cart, draft) {
-  if (!cart.ready || !cart.owner || cart.revision !== draft.cartRevision ||
+export function validReview(cart, draft) {
+  if (!cart.ready || cart.owner === undefined || cart.revision !== draft.cartRevision ||
       !draft.contactInfo || !draft.addressInfo?.fullAddress?.trim()) return false;
   const review = reviewCart(cart.items, draft.addressInfo);
   if (!review || review.orderItems.length !== draft.orderItems?.length) return false;
@@ -118,6 +118,7 @@ export function createSubmission({ cart, checkout, options, rates, stock, post }
       } catch (error) {
         if (!current()) return { kind: 'stale' };
         // Only definitive validation rejections allow a fresh submission.
+        if (error?.response?.data?.code === "PAYMENT_DISABLED") { checkout().discardAttempt(); return { kind: "method" }; }
         if ([400, 422].includes(error?.response?.status) && !error.response.data?.data?.orderId) {
           checkout().discardAttempt();
           return { kind: error.response.data?.code === 'CHECKOUT_UPDATE_REQUIRED' ? 'update' : 'rejected' };

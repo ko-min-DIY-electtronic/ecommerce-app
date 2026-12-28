@@ -23,7 +23,7 @@ import { loadMethods } from '../services/order/checkoutFlow';
 
 export default function CheckoutStep3() {
   const router = useRouter();
-  const owner = useAuthStore(state => state.user?._id);
+  const owner = useAuthStore(state => state.user?._id ?? null);
   const [methods, setMethods] = useState([]);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(null);
   const [isNavigating, setIsNavigating] = useState(false);
@@ -41,7 +41,7 @@ export default function CheckoutStep3() {
     setIsLoadingCOD(true);
     setMethods([]);
     setError(false);
-    if (!owner || useCartStore.getState().owner !== owner) {
+    if (!useCartStore.getState().ready || useCartStore.getState().owner !== owner) {
       setError(true);
       setIsLoadingCOD(false);
       return;

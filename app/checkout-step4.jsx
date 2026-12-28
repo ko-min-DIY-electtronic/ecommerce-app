@@ -59,12 +59,20 @@ export default function CheckoutStep4() {
     const { session } = useCartStore.getState();
     const current = () => active.current && useCartStore.getState().session === session;
     const result = await review.run({
-      submit: options => submission.submit(checkoutData, user?._id, current, options),
+      submit: options => submission.submit(checkoutData, user?._id ?? null, current, options),
       onValidated: () => setIsCreatingOrder(true),
     });
     if (!current()) return;
     setIsCreatingOrder(false);
     if (!result || result.kind === 'busy') return;
+    if (result.kind === 'guestSuccess') {
+      router.replace({ pathname: '/order-success', params: { courier: '1', guestId: result.orderId } });
+      return;
+    }
+    if (result.kind === 'guestPending') {
+      router.replace('/payment_result');
+      return;
+    }
     if (result.kind === 'pending' || result.kind === 'unknown') {
       const orderId = useCheckoutStore.getState().checkoutData.orderResponse?.orderId;
       router.replace('/payment_result');
@@ -159,7 +167,7 @@ export default function CheckoutStep4() {
                           <Text style={styles.contactLabel}>နာမည်</Text>
                         </View>
                         <Text style={styles.contactValue}>
-                          {user?.userName || 'Guest User'}
+                          {user?.userName || contactInfo.name || 'Guest User'}
                         </Text>
                       </View>
                       <View style={styles.contactCard}>

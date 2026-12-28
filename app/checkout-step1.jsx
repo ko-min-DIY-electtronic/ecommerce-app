@@ -1,6 +1,8 @@
+import { guestZone } from '../services/order/guest';
+import { guestPhone } from '../utils/guestCheckout.mjs';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  View,
+  View, TextInput, Alert,
   Text,
   StyleSheet,
   Pressable,
@@ -70,21 +72,29 @@ const SkeletonItem = ({ style }) => {
 export default function CheckoutStep1() {
   const router = useRouter();
   const user = useAuthStore(state => state.user);
-  const { addresses: userAddresses, focused, loading, error, retry } = useAddresses();
+  const book = useAddresses();
+  const contact = useCheckoutStore(state => state.checkoutData.contactInfo);
+  const [name, setName] = useState(contact?.name || '');
+  const [phone, setPhone] = useState(contact?.phoneNumber || '');
   const resetDelivery = useCheckoutStore(state => state.resetDelivery);
   const saved = useCheckoutStore(state => state.checkoutData.addressInfo);
+  const guestAddress = saved?.addressType === 'guest' ? [{
+    _id: saved.addressId, city: saved.city, township: saved.township, address: saved.fullAddress,
+  }] : [];
+  const { addresses: userAddresses, focused, loading, error, retry } = user ? book :
+    { addresses: guestAddress, focused: false, loading: false, error: null, retry: book.retry };
   const [selectedAddressType, setSelectedAddressType] = useState(saved?.addressId ?? null);
   const inFlight = useRef(null);
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [modalMessage, setModalMessage] = useState('');
   const [isNavigating, setIsNavigating] = useState(false);
 
-  const addressTypes = userAddresses.map((address) => ({
+  const addressTypes = (user ? userAddresses : []).map((address) => ({
     key: address._id,
     label: address.note,
   }));
 
-  const currentAddress = selectedAddressType
+  const currentAddress = user && selectedAddressType
     ? userAddresses.find(row => row._id === selectedAddressType)
     : userAddresses[0];
 
@@ -107,24 +117,28 @@ export default function CheckoutStep1() {
     setSelectedAddressType(id);
   };
 
-  const disabled = loading || Boolean(error) || !currentAddress || !user || isNavigating;
+  const disabled = loading || Boolean(error) || !currentAddress || isNavigating;
   const proceed = async () => {
     if (disabled || inFlight.current) return;
     const session = useCartStore.getState().session;
+    if (!user && (!name.trim() || !guestPhone(phone))) {
+      Alert.alert('ပြန်စစ်ပါ', !name.trim() ? 'အမည် ဖြည့်ပါ။' : 'ဖုန်းနံပါတ် ပြန်စစ်ပါ။');
+      return;
+    }
     const request = {};
     inFlight.current = request;
     const current = () => inFlight.current === request &&
-      useCartStore.getState().session === session && useCartStore.getState().owner === user._id;
+      useCartStore.getState().session === session && useCartStore.getState().owner === (user?._id ?? null);
     setIsNavigating(true);
     try {
-      const rates = await resolveDelivery(currentAddress, getDeliveryZone, getDeliveries);
+      const rates = !user ? await guestZone(currentAddress) : await resolveDelivery(currentAddress, getDeliveryZone, getDeliveries);
       if (!current()) return;
       const checkout = useCheckoutStore.getState();
       checkout.resetDelivery();
-      checkout.setContactInfo({ name: user.userName, phoneNumber: user.phoneNumber });
+      checkout.setContactInfo(user ? { name: user.userName, phoneNumber: user.phoneNumber } : { name: name.trim(), phoneNumber: guestPhone(phone) });
       checkout.setAddressInfo({
         addressId: currentAddress._id,
-        addressType: currentAddress._id,
+        addressType: user ? currentAddress._id : 'guest',
         city: currentAddress.city,
         township: currentAddress.township,
         fullAddress: currentAddress.address,
@@ -190,9 +204,9 @@ export default function CheckoutStep1() {
                     />
                     <Text style={styles.contactLabel}>နာမည်</Text>
                   </View>
-                  <Text style={styles.contactValue}>
-                    {user?.userName || 'Guest User'}
-                  </Text>
+                  {user ? <Text style={styles.contactValue}>{user.userName}</Text> :
+                    <TextInput style={[styles.contactValue, { padding: 0 }]} accessibilityLabel="နာမည်"
+                      value={name} maxLength={80} placeholder="အမည် ဖြည့်ပါ" onChangeText={setName} />}
                 </View>
                 <View style={styles.contactCard}>
                   <View style={styles.contactCardHeader}>
@@ -203,9 +217,9 @@ export default function CheckoutStep1() {
                     />
                     <Text style={styles.contactLabel}>ဖုန်းနံပါတ်</Text>
                   </View>
-                  <Text style={styles.contactValue}>
-                    {user?.phoneNumber || 'Not provided'}
-                  </Text>
+                  {user ? <Text style={styles.contactValue}>{user.phoneNumber}</Text> :
+                    <TextInput style={[styles.contactValue, { padding: 0 }]} accessibilityLabel="ဖုန်းနံပါတ်"
+                      value={phone} maxLength={30} keyboardType="phone-pad" placeholder="09…" onChangeText={setPhone} />}
                 </View>
               </>
             )}
@@ -221,7 +235,7 @@ export default function CheckoutStep1() {
 
             <Pressable
               style={styles.addButton}
-              onPress={() => router.push('/add-address')}
+              onPress={() => router.push(user ? '/add-address' : '/add-address?guest=1')}
             >
               <Text style={styles.addButtonText}>လိပ်စာ ထည့်မယ်</Text>
             </Pressable>

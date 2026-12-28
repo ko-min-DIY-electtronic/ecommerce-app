@@ -44,11 +44,11 @@ export function useStockReview(finalStep = false) {
     }
     const snapshot = cart();
     const { owner, session, revision } = snapshot;
-    if (!owner || !snapshot.items.length || owner !== useAuthStore.getState().user?._id) return;
+    if (!snapshot.ready || !snapshot.items.length || owner !== (useAuthStore.getState().user?._id ?? null)) return;
     const draft = checkout().checkoutData;
     const controller = new AbortController();
     const active = () => request.current === controller && navigation.isFocused() &&
-      session === cart().session && owner === useAuthStore.getState().user?._id;
+      session === cart().session && owner === (useAuthStore.getState().user?._id ?? null);
     const current = () => active() && sameCart(cart(), snapshot) && !hasPendingOrder() &&
       (!finalStep || draft === checkout().checkoutData);
     request.current = controller;

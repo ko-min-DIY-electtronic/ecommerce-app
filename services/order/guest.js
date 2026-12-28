@@ -1,0 +1,115 @@
+import axios from 'axios';
+import * as SecureStore from 'expo-secure-store';
+import api from '../api';
+import { useCartStore } from '../../store/cartStore';
+import { useCheckoutStore } from '../../store/checkoutStore';
+import { orderRequest, validAttemptResponse, validReview } from '../../utils/checkoutSubmission.mjs';
+import { guestOutcome } from '../../utils/guestCheckout.mjs';
+
+const client = axios.create({ baseURL: api.defaults.baseURL + '/api/v1/guest', timeout: 15000 });
+const read = async key => JSON.parse(await SecureStore.getItemAsync('guest.' + key) || 'null');
+const save = (key, value) => SecureStore.setItemAsync('guest.' + key, JSON.stringify(value));
+const cart = useCartStore.getState;
+const checkout = useCheckoutStore.getState;
+let starting, submitting = false;
+
+async function request(path, key, body) {
+  const response = await client.request({ url: path, headers: key ? { Authorization: 'Bearer ' + key } : {},
+    method: body ? 'POST' : 'GET', data: body });
+  if (!response.data?.success || !response.data.data) throw new Error('Guest checkout unavailable');
+  return response.data.data;
+}
+
+async function sessionToken() {
+  const active = await read('session');
+  if (active?.token && Date.parse(active.expiresAt) > Date.now() + 60000) return active.token;
+  const value = await request('/session', null, {});
+  await save('session', value);
+  return value.token;
+}
+
+export async function guestOptions() {
+  if (!starting) starting = sessionToken().finally(() => { starting = null; });
+  const token = await starting;
+  try {
+    const data = await request('/checkout/options', token);
+    if (!Array.isArray(data.methods) || !Array.isArray(data.zones) || data.policyVersion !== 2) throw new Error();
+    return { ...data, token };
+  } catch (error) {
+    if (error.response?.status === 401) await SecureStore.deleteItemAsync('guest.session');
+    throw new Error('Guest checkout unavailable');
+  }
+}
+
+export async function guestZone(address) {
+  const { zones } = await guestOptions();
+  const zone = zones.find(z => z.city === address.city && z.township === address.township);
+  if (!zone) throw new Error('Zone unavailable');
+  return { policyVersion: 2, deliveryZone: zone._id };
+}
+
+export const pendingGuest = () => read('pending');
+export const guestBusy = () => submitting;
+export async function saveReceipt(data, attempt) {
+  if (!data?.trackingToken || !validAttemptResponse({ success: true, data }, attempt)) throw new Error('Invalid receipt');
+  const receipt = { ...attempt, orderId: data.orderId, trackingToken: data.trackingToken };
+  delete receipt.token;
+  await save('receipt.' + data.orderId, receipt);
+  const ids = await read('receipts') || [];
+  if (!ids.includes(data.orderId)) await save('receipts', [data.orderId, ...ids]);
+  await save('pending', receipt);
+  return receipt;
+}
+
+export async function settleGuest(data, attempt, session) {
+  const outcome = guestOutcome(data, attempt);
+  if (cart().session !== session || cart().owner !== null) return 'stale';
+  if (outcome === 'accepted' || outcome === 'cancelled') {
+    if (outcome === 'accepted' && cart().revision === attempt.revision) cart().clearCart();
+    checkout().clearCheckoutData();
+    await SecureStore.deleteItemAsync('guest.pending');
+  }
+  return outcome;
+}
+
+export async function submitGuest(draft, current, validation, checkStock) {
+  if (submitting) return { kind: 'busy' };
+  const snapshot = cart();
+  const valid = () => current() && validation.current() && cart().owner === null &&
+    cart().session === snapshot.session && checkout().checkoutData === draft;
+  if (!valid() || !validReview(snapshot, draft) || draft.addressInfo.policyVersion !== 2) return { kind: 'review' };
+  submitting = true;
+  let marked = false;
+  try {
+    if (await pendingGuest()) return { kind: 'guestPending' };
+    const result = await checkStock(snapshot, validation);
+    if (result.kind !== 'unchanged') return result;
+    validation.onValidated?.();
+    const payload = { ...orderRequest(draft), recipient: draft.contactInfo };
+    const { methods, zones, token } = await guestOptions();
+    if (!methods.includes(payload.paymentMethod)) return { kind: 'method' };
+    if (!zones.some(z => z._id === payload.deliveryZone && z.city === draft.addressInfo.city &&
+      z.township === draft.addressInfo.township)) return { kind: 'review' };
+    const quote = await request('/checkout/quote', token, payload);
+    if (quote.subTotal !== payload.expectedTotal || !valid()) return { kind: 'review' };
+    const attempt = { attemptId: payload.attemptId, token, revision: snapshot.revision,
+      method: payload.paymentMethod, expectedTotal: payload.expectedTotal };
+    await save('pending', attempt);
+    if (!valid()) {
+      await SecureStore.deleteItemAsync('guest.pending');
+      return { kind: 'stale' };
+    }
+    marked = true;
+    const data = await request('/orders', token, payload);
+    const receipt = await saveReceipt(data, attempt);
+    const outcome = await settleGuest(data, receipt, snapshot.session);
+    if (outcome === 'accepted') return { kind: 'guestSuccess', orderId: data.orderId };
+    return { kind: 'guestPending', redirect: data.kpay };
+  } catch (error) {
+    if (marked && [401, 422, 429].includes(error.response?.status) && error.response?.data?.success === false) {
+      await SecureStore.deleteItemAsync('guest.pending');
+      return { kind: error.response.data.code === 'PAYMENT_DISABLED' ? 'method' : 'rejected' };
+    }
+    return { kind: marked ? 'guestPending' : 'retry' };
+  } finally { submitting = false; }
+}

@@ -1,3 +1,5 @@
+import { guestOptions } from '../services/order/guest';
+import { useCheckoutStore } from '../store/checkoutStore';
 import {
   View,
   Text,
@@ -25,7 +27,9 @@ export default function AddAddress() {
   const addressesChanged = useAddressesChanged();
   const { user } = useAuthStore();
   const params = useLocalSearchParams();
-  const addressData = params.addressData
+  const guest = params.guest === '1' && !user;
+  const saved = useCheckoutStore(state => state.checkoutData.addressInfo);
+  const addressData = guest ? (saved?.addressType === 'guest' ? { ...saved, address: saved.fullAddress } : null) : params.addressData
     ? JSON.parse(params.addressData)
     : null;
   const isEditMode = !!addressData;
@@ -55,7 +59,7 @@ export default function AddAddress() {
     try {
       setLoadingDeliveries(true);
       setDeliveryError(null);
-      const response = await getDeliveries();
+      const response = guest ? { status: 'success', data: (await guestOptions()).zones } : await getDeliveries();
 
       if (response.status === 'success' && response.data) {
         setDeliveries(response.data);
@@ -100,7 +104,7 @@ export default function AddAddress() {
   };
 
   const handleAddAddress = async () => {
-    if (!addressName.trim()) {
+    if (!guest && !addressName.trim()) {
       Toast.show({
         type: 'error',
         text1: 'အမှား',
@@ -144,6 +148,19 @@ export default function AddAddress() {
     setIsLoading(true);
 
     try {
+      if (guest) {
+        const zone = deliveries.find(row => row.city === selectedCity && row.township === selectedTownship);
+        if (!zone || exactAddress.trim().length > 300 || useAuthStore.getState().user) {
+          Toast.show({ type: 'error', text1: 'မြို့နယ်နှင့် လိပ်စာ ပြန်စစ်ပါ။' });
+          return;
+        }
+        const store = useCheckoutStore.getState();
+        store.resetDelivery();
+        store.setAddressInfo({ addressId: zone._id, addressType: 'guest', fullAddress: exactAddress.trim(),
+          city: zone.city, township: zone.township, policyVersion: 2, deliveryZone: zone._id, deliveryType: 'guest' });
+        router.back();
+        return;
+      }
       if (isEditMode) {
         // Update existing address
         const updateData = {
@@ -280,7 +297,7 @@ export default function AddAddress() {
         {/* Form Fields */}
         <View style={styles.formContainer}>
           {/* Address Name Field */}
-          {renderField(
+          {!guest && renderField(
             'location-outline',
             'လိပ်စာ နာမည်',
             'လိပ်စာ နာမည်ထည့်ပါ',

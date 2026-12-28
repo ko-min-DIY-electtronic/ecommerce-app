@@ -1,3 +1,4 @@
+import { guestOptions, guestZone, guestBusy, submitGuest } from './guest';
 import { useCartStore } from '../../store/cartStore';
 import { useCheckoutStore } from '../../store/checkoutStore';
 import { createSubmission, paymentOptions } from '../../utils/checkoutSubmission.mjs';
@@ -11,12 +12,13 @@ import { createOrder } from './createOrder';
 import lookup from '../products/getProductById';
 import { validateCart } from '../../utils/stockReview.mjs';
 
-export const loadMethods = owner => paymentOptions(owner, getUserProfileById, getSwitches);
+export const loadMethods = owner => owner === null ? guestOptions() : paymentOptions(owner, getUserProfileById, getSwitches);
 export const checkStock = (snapshot, options) => validateCart(snapshot, lookup, options);
 
 export async function refreshDelivery(owner, info) {
   if (!info) return null;
   try {
+    if (owner === null) return { ...info, ...await guestZone(info) };
     const [addresses, delivery] = await Promise.all([
       addressQuery(owner, useCartStore.getState().session, getUserAddresses).queryFn(),
       resolveDelivery(info, getDeliveryZone, getDeliveries),
@@ -30,7 +32,7 @@ export async function refreshDelivery(owner, info) {
   }
 }
 
-export const submission = createSubmission({
+const registered = createSubmission({
   stock: checkStock,
   cart: useCartStore.getState,
   checkout: useCheckoutStore.getState,
@@ -46,3 +48,10 @@ export const submission = createSubmission({
   rates: address => resolveDelivery(address, getDeliveryZone, getDeliveries),
   post: createOrder,
 });
+
+export const submission = {
+  isBusy: () => registered.isBusy() || guestBusy(),
+  submit: (draft, owner, current, options) => owner === null
+    ? submitGuest(draft, current, options, checkStock)
+    : registered.submit(draft, owner, current, options),
+};

@@ -4,7 +4,6 @@ import {
   View,
   Text,
   StyleSheet,
-  Pressable,
   FlatList,
   TouchableOpacity,
   ActivityIndicator,
@@ -15,10 +14,8 @@ import {
 } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import CartItemRow from '../../components/CartItemRow';
-import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { useCartStore } from '../../store/cartStore';
-import { useAuthStore } from '../../store/authStore';
 import { colors } from '../../constants/colors';
 import PageHeader from '../components/PageHeader';
 
@@ -26,35 +23,12 @@ const renderCartItem = ({ item }) => <CartItemRow item={item} />;
 const cartItemKey = item => String(item.id);
 
 export default function Cart() {
-  const router = useRouter();
   const items = useCartStore(state => state.items);
   const getTotalPrice = useCartStore(state => state.getTotalPrice);
   const review = useStockReview();
   const isNavigating = Boolean(review.state);
-  const user = useAuthStore(state => state.user);
   const insets = useSafeAreaInsets();
   const listContent = useMemo(() => ({ paddingBottom: 60 + insets.bottom + 16 }), [insets.bottom]);
-  const needsAuth = !user;
-  if (needsAuth) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <PageHeader title="စျေးခြင်း" sticky={false} backIcon={true} />
-        <View style={styles.emptyContainer}>
-          <Ionicons name="person-outline" size={64} color="#666666" />
-          <Text style={styles.emptyText}>
-            Please login to view your profile
-          </Text>
-          <Pressable
-            style={styles.loginButton}
-            onPress={() => router.push('/auth/login')}
-          >
-            <Text style={styles.loginButtonText}>Login</Text>
-          </Pressable>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
   if (items.length === 0) {
     return (
       <SafeAreaView style={styles.container}>

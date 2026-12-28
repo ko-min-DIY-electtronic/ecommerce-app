@@ -19,7 +19,7 @@ function revisedLine(row, result) {
 export async function validateCart(snapshot, lookup, { signal, progress, current = () => true } = {}) {
   const { owner, session, revision, items } = snapshot;
   const active = () => !signal?.aborted && current();
-  if (!active() || !snapshot.ready || !owner || !items.length) return { kind: 'stale' };
+  if (!active() || !snapshot.ready || owner === undefined || !items.length) return { kind: 'stale' };
   const codes = [...new Set(items.map(item => item.productCode))];
   if (!codes.every(validCode)) return { kind: 'unverified' };
   const results = await lookupStocks(codes, lookup, active, { signal, progress });
