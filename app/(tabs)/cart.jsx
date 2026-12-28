@@ -1,3 +1,4 @@
+import { GuestOrderLink } from '../../components/GuestOrderLink';
 import StockReview from '../../components/StockReview';
 import { useStockReview } from '../../hooks/useStockReview';
 import {
@@ -33,6 +34,7 @@ export default function Cart() {
     return (
       <SafeAreaView style={styles.container}>
         <PageHeader title="စျေးခြင်း" sticky={false} backIcon={true} />
+        <GuestOrderLink />
         <View style={styles.emptyCart}>
           <Ionicons name="cart-outline" size={64} color={colors.text.primary} />
           <Text style={styles.emptyCartText}>
@@ -46,6 +48,7 @@ export default function Cart() {
   return (
     <SafeAreaView style={styles.container}>
       <PageHeader title="စျေးခြင်း" sticky={false} backIcon={true} />
+      <GuestOrderLink />
       <View style={styles.content}>
         <View style={styles.sectionTitleContainer}>
           <Text style={styles.sectionTitle}>ပစ္စည်းများစာရင်း</Text>

@@ -140,3 +140,29 @@ export async function forgetMissing(session) {
   await SecureStore.deleteItemAsync('guest.pending');
   return true;
 }
+
+const ownsSession = session => cart().ready && cart().owner === null && cart().session === session;
+export async function guestReceiptIds(session) {
+  const ids = await read('receipts');
+  return ownsSession(session) && Array.isArray(ids) ? ids.filter(id => /^[a-f\d]{24}$/.test(id)) : [];
+}
+
+export async function guestProgress(id, session) {
+  if (!ownsSession(session) || !/^[a-f\d]{24}$/.test(id)) return null;
+  const receipt = await read('receipt.' + id);
+  if (receipt?.orderId !== id || !receipt.trackingToken || !ownsSession(session)) return null;
+  const data = await request('/orders/' + id + '/status', receipt.trackingToken);
+  if (!ownsSession(session) || data?.orderId !== id || data.paymentMethod !== receipt.method ||
+      data.finalAmount !== receipt.expectedTotal) return null;
+  return { ...data, outcome: guestOutcome(data, receipt) };
+}
+
+export async function forgetReceipt(id, session) {
+  const ids = await guestReceiptIds(session);
+  const active = await pendingGuest();
+  if (!ownsSession(session) || submitting || resolving || !ids.includes(id)) return false;
+  if (active?.orderId === id) await SecureStore.deleteItemAsync('guest.pending');
+  await SecureStore.deleteItemAsync('guest.receipt.' + id);
+  await save('receipts', ids.filter(value => value !== id));
+  return true;
+}

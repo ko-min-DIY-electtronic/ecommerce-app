@@ -1,5 +1,7 @@
 import CourierNotice from '../components/CourierNotice';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { useCartStore } from '../store/cartStore';
+import { guestReceiptIds } from '../services/order/guest';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams, Stack } from 'expo-router';
@@ -8,7 +10,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import colors from '../constants/colors';
 
 export default function OrderSuccess() {
-  const { courier } = useLocalSearchParams();
+  const { courier, guestId } = useLocalSearchParams();
+  const session = useCartStore(s => s.ready && s.owner === null ? s.session : null);
+  const [saved, setSaved] = useState(null);
+  useEffect(() => {
+    let active = true;
+    if (guestId && session !== null) guestReceiptIds(session).then(ids => {
+      if (active && ids.includes(guestId)) setSaved({ session, guestId });
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [guestId, session]);
   const router = useRouter();
   // Success is a display route. A stale link must never clear a newer cart.
   const orderResponse = useCheckoutStore(state => state.checkoutData.orderResponse);
@@ -43,7 +54,13 @@ export default function OrderSuccess() {
         </View>
 
         {/* Order Details (if available) */}
-        {orderResponse && (
+        {guestId && saved?.session === session && saved.guestId === guestId && (
+          <View style={styles.orderDetailsContainer}>
+            <Text selectable style={styles.orderDetailsTitle}>#{guestId}</Text>
+            <Text style={styles.orderDetailsSubtitle}>အော်ဒါအမှတ်ကို သိမ်းထားပါ။ ဒီစက်မှသာ ပြန်စစ်နိုင်ပါသည်။</Text>
+          </View>
+        )}
+        {!guestId && orderResponse && (
           <View style={styles.orderDetailsContainer}>
             <Text style={styles.orderDetailsTitle}>
               Order ID: {orderResponse.orderId}
@@ -64,7 +81,7 @@ export default function OrderSuccess() {
           style={styles.orderDetailsButton}
           onPress={() => {
             // Navigate to order details page
-            router.push('/order-history');
+            router.push(guestId ? '/guest-orders' : '/order-history');
           }}
         >
           <Text style={styles.orderDetailsButtonText}>အော်ဒါအသေးစိတ်</Text>
