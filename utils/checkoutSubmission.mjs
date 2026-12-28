@@ -12,12 +12,13 @@ export async function paymentOptions(owner, getProfile, getSwitches) {
     throw new Error('Payment settings unavailable');
   }
   const flag = name => {
-    const value = switches.data.find(row => row.name === name)?.value;
+    const rows = switches.data.filter(row => row?.name === name);
+    const value = rows.length === 1 ? rows[0].value : null;
     if (typeof value !== 'boolean') throw new Error('Missing payment setting');
     return value;
   };
   const cod = flag('cod');
-  const kpay = flag('kpay');
+  const kpay = flag('kpay') && switches.kpayAvailable !== false;
   return {
     methods: [cod && !user.isBanned && COD, kpay && KPAY].filter(Boolean),
     addresses: profile.data.userAddressInfo,

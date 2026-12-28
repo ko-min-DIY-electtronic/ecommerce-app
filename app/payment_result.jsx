@@ -29,7 +29,9 @@ export default function PaymentResult() {
   const owner = useRef(useCartStore.getState().owner).current;
   const draftState = useCheckoutStore(state => state.checkoutData);
   const [guest, setGuest] = useState(null);
-  const attempt = owner ? draftState.attempt : guest;
+  const registeredAttempt = owner ? draftState.attempt : null;
+  const registeredId = owner ? draftState.orderResponse?.orderId : undefined;
+  const attempt = owner ? registeredAttempt : guest;
   const orderResponse = owner ? draftState.orderResponse : guest?.orderId
     ? { orderId: guest.orderId, totalAmount: guest.expectedTotal } : null;
   const orderId = orderResponse?.orderId;
@@ -68,6 +70,8 @@ export default function PaymentResult() {
       const listener = AppState.addEventListener('change', resumeGuest);
       return () => { generation++; clearTimeout(timer); listener.remove(); };
     }
+    const attempt = registeredAttempt;
+    const orderId = registeredId;
     let stop;
     const current = () => {
       const draft = useCheckoutStore.getState().checkoutData;
@@ -124,7 +128,7 @@ export default function PaymentResult() {
       app.remove();
       back.remove();
     };
-  }, [owner, session, owner ? orderId : null, owner ? attempt : null, retry, router, home]));
+  }, [owner, session, registeredId, registeredAttempt, retry, router, home]));
 
   const unknownAttempt = !orderId && Boolean(attempt);
   const confirmMissing = () => {

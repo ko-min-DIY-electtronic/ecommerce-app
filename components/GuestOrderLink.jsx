@@ -3,7 +3,7 @@ import { Pressable, Text } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useCartStore } from '../store/cartStore';
 import { guestReceiptIds, pendingGuest } from '../services/order/guest';
-import colors from '../constants/colors';
+import { colors } from '../constants/colors';
 
 export function GuestOrderLink() {
   const session = useCartStore(s => s.ready && s.owner === null ? s.session : null);

@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCartStore } from '../store/cartStore';
 import { forgetReceipt, guestProgress, guestReceiptIds } from '../services/order/guest';
 import { statusLabel } from '../utils/orderHistory.mjs';
-import colors from '../constants/colors';
+import { colors } from '../constants/colors';
 import PageHeader from './components/PageHeader';
 
 function Receipt({ id, session, remove }) {
@@ -13,6 +13,7 @@ function Receipt({ id, session, remove }) {
   const [run, setRun] = useState(0);
   useFocusEffect(useCallback(() => {
     let active = true;
+    if (run > 0) setRow(undefined);
     guestProgress(id, session).catch(() => null).then(data => { if (active) setRow(data); });
     return () => { active = false; };
   }, [id, session, run]));

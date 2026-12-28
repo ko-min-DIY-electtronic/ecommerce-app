@@ -33,7 +33,9 @@ export async function guestOptions() {
   const token = await starting;
   try {
     const data = await request('/checkout/options', token);
-    if (!Array.isArray(data.methods) || !Array.isArray(data.zones) || data.policyVersion !== 2) throw new Error();
+    if (!Array.isArray(data.methods) || !Array.isArray(data.zones) || data.policyVersion !== 2 ||
+        data.methods.some(method => !['cash-on-delivery', 'k-pay'].includes(method)) ||
+        new Set(data.methods).size !== data.methods.length) throw new Error();
     return { ...data, token };
   } catch (error) {
     if (error.response?.status === 401) await SecureStore.deleteItemAsync('guest.session');
