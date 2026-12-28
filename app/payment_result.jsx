@@ -1,3 +1,4 @@
+import { recoverGuest, forgetMissing } from '../services/order/guest';
 import React, { useCallback, useRef, useState } from 'react';
 import {
   Alert, AppState, View, Text, StyleSheet, Pressable, BackHandler, ActivityIndicator,
@@ -26,7 +27,11 @@ export default function PaymentResult() {
   const router = useRouter();
   const session = useRef(useCartStore.getState().session).current;
   const owner = useRef(useCartStore.getState().owner).current;
-  const { orderResponse, attempt } = useCheckoutStore(state => state.checkoutData);
+  const draftState = useCheckoutStore(state => state.checkoutData);
+  const [guest, setGuest] = useState(null);
+  const attempt = owner ? draftState.attempt : guest;
+  const orderResponse = owner ? draftState.orderResponse : guest?.orderId
+    ? { orderId: guest.orderId, totalAmount: guest.expectedTotal } : null;
   const orderId = orderResponse?.orderId;
   const [status, setStatus] = useState('pending');
   const [checking, setChecking] = useState(false);
@@ -35,6 +40,34 @@ export default function PaymentResult() {
 
   // The redirect carries no proof of payment. Only check this account's saved order.
   useFocusEffect(useCallback(() => {
+    if (!owner) {
+      let generation = 0, timer;
+      const resumeGuest = state => {
+        clearTimeout(timer);
+        const run = ++generation;
+        if (state !== 'active') return;
+        const valid = () => generation === run && useCartStore.getState().session === session;
+        const check = async count => {
+          if (!valid()) return;
+          setChecking(true);
+          const result = await recoverGuest(session).catch(() => ({ kind: 'unknown' }));
+          if (!valid()) return;
+          if (result.kind === 'accepted') {
+            router.replace({ pathname: '/order-success', params: { guestId: result.attempt.orderId, courier: '1' } });
+            return;
+          }
+          setGuest(result.attempt || null);
+          setStatus(result.kind === 'stale' ? 'unknown' : result.kind);
+          if (count < 3 && ['pending', 'unknown'].includes(result.kind)) {
+            timer = setTimeout(() => check(count + 1), 1500 * (count + 1));
+          } else setChecking(false);
+        };
+        void check(0);
+      };
+      resumeGuest(AppState.currentState ?? 'active');
+      const listener = AppState.addEventListener('change', resumeGuest);
+      return () => { generation++; clearTimeout(timer); listener.remove(); };
+    }
     let stop;
     const current = () => {
       const draft = useCheckoutStore.getState().checkoutData;
@@ -91,7 +124,7 @@ export default function PaymentResult() {
       app.remove();
       back.remove();
     };
-  }, [owner, session, orderId, attempt, retry, router, home]));
+  }, [owner, session, owner ? orderId : null, owner ? attempt : null, retry, router, home]));
 
   const unknownAttempt = !orderId && Boolean(attempt);
   const confirmMissing = () => {
@@ -100,6 +133,10 @@ export default function PaymentResult() {
       [
         { text: 'မလုပ်တော့ပါ', style: 'cancel' },
         { text: 'အော်ဒါ မဝင်ကြောင်း စစ်ပြီးပါပြီ', onPress: () => {
+          if (!owner) {
+            forgetMissing(session).then(ok => { if (ok) router.replace('/(tabs)/cart'); }).catch(() => setStatus('unknown'));
+            return;
+          }
           const draft = useCheckoutStore.getState().checkoutData;
           if (submission.isBusy() || !owner || session !== useCartStore.getState().session ||
               draft.attempt !== attempt || draft.orderResponse) return;

@@ -1,3 +1,4 @@
+import { pendingGuest } from '../services/order/guest';
 import { hasPendingOrder } from '../store/checkoutStore';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Redirect, router, usePathname } from 'expo-router';
@@ -73,7 +74,9 @@ function NativeIndex() {
       if (authResult.authenticated) {
         router.replace(hasPendingOrder() ? '/payment_result' : '/(tabs)');
       } else {
-        router.replace('/auth/onboarding');
+        pendingGuest().catch(() => null).then(pending => {
+          if (!useAuthStore.getState().user) router.replace(pending ? '/payment_result' : '/auth/onboarding');
+        });
       }
     }, 200);
 

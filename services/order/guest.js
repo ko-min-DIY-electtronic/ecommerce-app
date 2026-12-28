@@ -113,3 +113,30 @@ export async function submitGuest(draft, current, validation, checkStock) {
     return { kind: marked ? 'guestPending' : 'retry' };
   } finally { submitting = false; }
 }
+
+let resolving;
+export function recoverGuest(session) {
+  if (resolving) return resolving;
+  resolving = (async () => {
+    let attempt = await pendingGuest();
+    if (!attempt || cart().owner !== null || cart().session !== session) return { kind: 'missing' };
+    try {
+      if (!attempt.orderId) {
+        const data = await request('/checkout/attempt/' + encodeURIComponent(attempt.attemptId), attempt.token);
+        attempt = await saveReceipt(data, attempt);
+      }
+      const data = await request('/orders/' + encodeURIComponent(attempt.orderId) + '/status', attempt.trackingToken);
+      const kind = await settleGuest(data, attempt, session);
+      return { kind, attempt };
+    } catch { return { kind: 'unknown', attempt }; }
+  })().finally(() => { resolving = null; });
+  return resolving;
+}
+
+export async function forgetMissing(session) {
+  if (resolving || submitting || cart().owner !== null || cart().session !== session) return false;
+  const attempt = await pendingGuest();
+  if (!attempt || attempt.orderId || cart().session !== session) return false;
+  await SecureStore.deleteItemAsync('guest.pending');
+  return true;
+}

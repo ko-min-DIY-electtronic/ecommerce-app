@@ -71,6 +71,13 @@ export default function CheckoutStep4() {
     }
     if (result.kind === 'guestPending') {
       router.replace('/payment_result');
+      if (result.redirect?.result === 'SUCCESS') {
+        const link = checkoutRedirectUrl(result.redirect);
+        if (link && session === useCartStore.getState().session) {
+          try { await WebBrowser.openBrowserAsync(link); }
+          catch { Alert.alert('KBZPay', 'ငွေချေမှု အခြေအနေ ပြန်စစ်ပါ။'); }
+        }
+      }
       return;
     }
     if (result.kind === 'pending' || result.kind === 'unknown') {
