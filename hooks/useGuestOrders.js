@@ -19,11 +19,13 @@ export function useGuestQuery(load, back) {
     setQuery(old => old.data ? { data: old.data, isRefetching: true } : { isPending: true, isLoading: true });
     try {
       const data = await load(signal, rows => {
-        if (!signal.aborted) setQuery({ data: rows, isRefetching: true });
+        // A partial batch during refresh must not truncate a scrolled list.
+        if (!signal.aborted) setQuery(old => old.data?.length >= rows.length
+          ? old : { data: rows, isRefetching: true });
       });
       if (!signal.aborted) setQuery({ data, isError: !data });
     } catch (error) {
-      if (!signal.aborted) setQuery({ isError: true, unavailable: error.response?.status === 404 });
+      if (!signal.aborted) setQuery({ isError: true, unavailable: error?.response?.status === 404 });
     } finally {
       if (active.current === controller) active.current = null;
     }

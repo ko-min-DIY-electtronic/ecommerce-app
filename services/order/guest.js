@@ -180,8 +180,10 @@ async function readOrder(id, session, kind, signal) {
   const data = await request('/orders/' + id + '/' + kind, receipt.trackingToken, undefined, signal);
   if (!current() || data?.orderId !== id || data.paymentMethod !== receipt.method ||
       !['cash-on-delivery', 'k-pay'].includes(data.paymentMethod) ||
-      !Number.isFinite(data.finalAmount) || data.finalAmount !== receipt.expectedTotal ||
+      !Number.isFinite(data.finalAmount) || data.finalAmount <= 0 || data.finalAmount !== receipt.expectedTotal ||
       !Number.isFinite(data.paidAmount) || data.paidAmount < 0 ||
+      (data.createdAt != null && (typeof data.createdAt !== 'string' || !Number.isFinite(Date.parse(data.createdAt)))) ||
+      (data.paymentReview != null && typeof data.paymentReview !== 'boolean') ||
       !['pending', 'confirmed', 'on-delivery', 'success', 'cancelled'].includes(data.status)) return null;
   return { ...data, outcome: guestOutcome(data, receipt) };
 }
@@ -197,23 +199,34 @@ export async function guestHistory(session, signal, progress) {
     const batch = await Promise.all(ids.slice(i, i + 4).map(async id => {
       const row = await guestProgress(id, session, signal).catch(() => null);
       return row ? { _id: id, status: row.status, createdAt: row.createdAt,
-        missingDate: !Date.parse(row.createdAt), courier: row.deliveryPaymentType === 'pay_to_courier' }
+        missingDate: !row.createdAt, courier: row.deliveryPaymentType === 'pay_to_courier' }
         : { _id: id, unavailable: true };
     }));
     if (signal?.aborted || !ownsSession(session)) return [];
     rows.push(...batch);
     if (i + 4 < ids.length) progress?.(rows.slice());
   }
-  return rows;
+  const retained = new Set(await guestReceiptIds(session));
+  return signal?.aborted ? [] : rows.filter(row => retained.has(row._id));
+}
+
+const optionalAmount = value => value == null || (Number.isFinite(value) && value >= 0);
+function validLine(item) {
+  return item && Number.isSafeInteger(item.quantity) && item.quantity > 0 &&
+    Number.isFinite(item.unitPrice) && item.unitPrice >= 0 &&
+    (item.name == null || typeof item.name === 'string') &&
+    (item.productCode == null || typeof item.productCode === 'string') &&
+    (item.isDiscounted == null || typeof item.isDiscounted === 'boolean') &&
+    (!item.isDiscounted || (Number.isFinite(item.discountPercentage) &&
+      item.discountPercentage >= 0 && item.discountPercentage <= 100));
 }
 
 export async function guestDetail(id, session, signal) {
   if (!validId(id) || !(await guestReceiptIds(session)).includes(id)) return null;
   const data = await readOrder(id, session, 'detail', signal);
   if (data?.deliveryPaymentType !== 'pay_to_courier' || !Array.isArray(data.products) ||
-      data.products.some(item => !item || typeof item !== 'object' ||
-        (item.name != null && typeof item.name !== 'string') ||
-        (item.productCode != null && typeof item.productCode !== 'string')) ||
+      !data.products.every(validLine) ||
+      ![data.subTotal, data.discount, data.tax, data.delivery?.totalWeight].every(optionalAmount) ||
       !(await guestReceiptIds(session)).includes(id) || signal?.aborted) return null;
   return { ...data, _id: id };
 }

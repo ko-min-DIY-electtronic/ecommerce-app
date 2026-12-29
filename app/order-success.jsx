@@ -19,7 +19,7 @@ export default function OrderSuccess() {
       if (active) setSaved({ session, guestId, available: ids.includes(guestId) });
     }).catch(() => {
       if (active) setSaved({ session, guestId, available: false });
-    }).catch(() => {});
+    });
     return () => { active = false; };
   }, [guestId, session]);
   const router = useRouter();

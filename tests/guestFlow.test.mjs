@@ -5,6 +5,8 @@ import { fixture, compileModule, light } from './helpers/cartFixture.mjs';
 import * as checkout from '../utils/checkoutSubmission.mjs';
 import * as outcomes from '../utils/guestCheckout.mjs';
 import { reviewCart } from '../utils/checkoutReview.mjs';
+import { orderSummary } from '../utils/orderDetail.mjs';
+import { filterOrders, orderStatuses } from '../utils/orderHistory.mjs';
 
 const guestModule = compileModule('services/order/guest.js');
 const { COD, KPAY } = checkout;
@@ -127,6 +129,109 @@ test('guest history loads summaries only, then opens one local purchase without 
   assert.deepEqual(detail.products, products);
   assert.equal(detail._id, orderId);
   assert.deepEqual(state.requests, ['/orders/' + orderId + '/status', '/orders/' + orderId + '/detail']);
+  assert.equal(state.posts, 1);
+});
+
+test('reading KBZPay receipts never settles, removes or retries a pending order', async () => {
+  const app = await basket(KPAY);
+  const state = { methods: [KPAY], posts: 0 };
+  const guest = client(app, state);
+  assert.equal((await submit(guest, app)).kind, 'guestPending');
+  const { session } = app.cart();
+  const pending = await guest.pendingGuest();
+  assert.equal(await guest.forgetReceipt(orderId, session), false);
+  const products = [{ name: 'Discount already applied', quantity: 2, unitPrice: 500, isDiscounted: false }];
+  for (const [status, paidAmount, paymentReview, verified] of [
+    ['pending', 0, false, false], ['pending', 1000, false, false], ['confirmed', 900, false, false],
+    ['confirmed', 1000, true, false], ['cancelled', 1000, false, false],
+    ['confirmed', 1000, false, true], ['on-delivery', 1000, false, true], ['success', 1000, false, true],
+  ]) {
+    state.readOrder = () => ({ ...state.receipt, status, paidAmount, paymentReview, products, subTotal: 1000 });
+    const detail = await guest.guestDetail(orderId, session);
+    const payment = outcomes.guestPayment(detail);
+    assert.equal(payment.verified, verified);
+    if (paymentReview) assert.equal(payment.message, 'ဆိုင်မှ ပြန်စစ်ရန်');
+    if (status === 'cancelled') assert.equal(payment.message, 'ပယ်ဖျက်ပြီး');
+    assert.equal(orderSummary(detail).shipping, null);
+    assert.equal(orderSummary(detail).total, 1000);
+    assert.equal(app.cart().items.length, 1);
+    assert.deepEqual(await guest.pendingGuest(), pending);
+  }
+  assert.equal(state.posts, 1);
+});
+
+test('history deduplicates IDs, limits reads, isolates timeouts and supports all six filters', async () => {
+  const app = await basket(COD);
+  const state = { methods: [COD], posts: 0 };
+  const guest = client(app, state);
+  await submit(guest, app);
+  const ids = Array.from({ length: 11 }, (_, i) => i.toString(16).repeat(24));
+  const prior = JSON.parse(state.secure.get('guest.receipt.' + orderId));
+  state.secure.set('guest.receipts', JSON.stringify([...ids, orderId, 'bad-id', null]));
+  for (const id of ids) state.secure.set('guest.receipt.' + id, JSON.stringify({ ...prior, orderId: id }));
+  let peak = 0, active = 0;
+  state.requests = [];
+  state.readOrder = async url => {
+    const id = url.split('/')[2];
+    peak = Math.max(peak, ++active);
+    await new Promise(resolve => setImmediate(resolve));
+    active--;
+    if (id === ids[0]) throw Error('timeout');
+    return { ...state.receipt, orderId: id, status: orderStatuses[ids.indexOf(id) % 5][0] };
+  };
+  const rows = await guest.guestHistory(app.cart().session);
+  assert.ok(peak <= 4);
+  assert.equal(state.requests.length, 11);
+  assert.ok(state.requests.every(url => url.endsWith('/status')));
+  assert.equal(rows[0].unavailable, true);
+  assert.deepEqual(filterOrders(rows, 'all').map(r => r._id), ids);
+  for (const [status] of orderStatuses) assert.equal(filterOrders(rows, status).length, 2);
+  assert.deepEqual(await guest.guestReceiptIds(app.cart().session), ids);
+});
+
+test('late guest details cannot follow login, logout, removal or navigation', async () => {
+  for (const action of ['login', 'logout', 'remove', 'back']) {
+    const app = await basket(COD);
+    const state = { methods: [COD], posts: 0 };
+    const guest = client(app, state);
+    await submit(guest, app);
+    const { session } = app.cart();
+    const controller = new AbortController();
+    const started = Promise.withResolvers();
+    const result = Promise.withResolvers();
+    state.readOrder = () => { started.resolve(); return result.promise; };
+    const read = guest.guestDetail(orderId, session, controller.signal);
+    await started.promise;
+    if (action === 'back') controller.abort();
+    if (action === 'remove') assert.ok(await guest.forgetReceipt(orderId, session));
+    if (action === 'login' || action === 'logout') await app.login('other');
+    if (action === 'logout') await app.logout();
+    result.resolve({ ...state.receipt, products: [] });
+    assert.equal(await read, null);
+    assert.equal(state.posts, 1);
+  }
+});
+
+test('malformed, mismatched, unavailable and offline details preserve the receipt for retry', async () => {
+  const app = await basket(COD);
+  const state = { methods: [COD], posts: 0 };
+  const guest = client(app, state);
+  await submit(guest, app);
+  const read = () => guest.guestDetail(orderId, app.cart().session);
+  const data = { ...state.receipt, products: [{ quantity: 1, unitPrice: 1000 }] };
+  for (const override of [{ orderId: '2'.repeat(24) }, { finalAmount: 1 }, { paymentMethod: KPAY },
+    { products: null }, { products: [{ name: {} }] }, { products: [{ quantity: 1, unitPrice: {} }] },
+    { status: 'unexpected' }, { deliveryPaymentType: 'legacy' }, { paidAmount: -1 }]) {
+    state.readOrder = () => ({ ...data, ...override });
+    assert.equal(await read(), null);
+  }
+  for (const error of [Error('network'), { response: { status: 404 } }]) {
+    state.readOrder = () => { throw error; };
+    await assert.rejects(read);
+    assert.deepEqual(await guest.guestReceiptIds(app.cart().session), [orderId]);
+  }
+  state.readOrder = () => data;
+  assert.equal((await read())._id, orderId);
   assert.equal(state.posts, 1);
 });
 
