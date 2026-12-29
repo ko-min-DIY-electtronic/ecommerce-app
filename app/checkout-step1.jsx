@@ -73,14 +73,18 @@ const SkeletonItem = ({ style }) => {
 };
 
 export default function CheckoutStep1() {
-  const router = useRouter();
+  const sessionId = useCartStore(state => state.session);
   const user = useAuthStore(state => state.user);
-  const book = useAddresses();
+  // Never reuse a mounted guest form across authentication transitions.
+  return <CheckoutDetails key={sessionId} sessionId={sessionId} user={user} />;
+}
+
+function CheckoutDetails({ user, sessionId }) {
+  const router = useRouter();
   const contact = useCheckoutStore(state => state.checkoutData.contactInfo);
   const resetDelivery = useCheckoutStore(state => state.resetDelivery);
   const saved = useCheckoutStore(state => state.checkoutData.addressInfo);
-  const { addresses: userAddresses, focused, loading, error, retry } = book;
-  const sessionId = useCartStore(state => state.session);
+  const { addresses: userAddresses, focused, loading, error, retry } = useAddresses();
   const [values, setValues] = useState(() => {
     const guest = !user && saved?.addressType === 'guest';
     return {
@@ -96,7 +100,9 @@ export default function CheckoutStep1() {
     enabled: !user && focused,
     retry: false, gcTime: 0, networkMode: 'always',
   });
-  const locations = guestLocations(zones.data ?? [], values.city);
+  const locations = React.useMemo(
+    () => guestLocations(zones.data ?? [], values.city), [zones.data, values.city],
+  );
   const zoneError = zones.isError || !locations.cities.length;
   const errors = user ? {} : validateGuest(values, locations);
   const scroll = useRef(null);
@@ -139,7 +145,7 @@ export default function CheckoutStep1() {
     : zones.isFetching || zoneError);
   const proceed = async () => {
     if (disabled || inFlight.current) return;
-    const session = useCartStore.getState().session;
+    if (sessionId !== useCartStore.getState().session) return;
     if (!user) {
       Keyboard.dismiss();
       setSubmitted(true);
@@ -152,14 +158,18 @@ export default function CheckoutStep1() {
     const request = {};
     inFlight.current = request;
     const current = () => inFlight.current === request &&
-      useCartStore.getState().session === session && useCartStore.getState().owner === (user?._id ?? null);
+      useCartStore.getState().session === sessionId &&
+      useCartStore.getState().owner === (user?._id ?? null) &&
+      useAuthStore.getState().user?._id === user?._id;
     setIsNavigating(true);
     try {
       const rates = !user ? await guestZone(values) : await resolveDelivery(currentAddress, getDeliveryZone, getDeliveries);
       if (!current()) return;
       const checkout = useCheckoutStore.getState();
       checkout.resetDelivery();
-      checkout.setContactInfo(user ? { name: user.userName, phoneNumber: user.phoneNumber } : { name: values.name.trim(), phoneNumber: guestPhone(values.phone) });
+      checkout.setContactInfo(user
+        ? { name: user.userName, phoneNumber: user.phoneNumber }
+        : { name: values.name.trim(), phoneNumber: guestPhone(values.phone) });
       checkout.setAddressInfo({
         addressId: user ? currentAddress._id : rates.deliveryZone,
         addressType: user ? currentAddress._id : 'guest',
@@ -183,7 +193,7 @@ export default function CheckoutStep1() {
   };
 
   const registeredDetails = user && (
-      <>
+    <>
         {/* Contact Information */}
         <View style={styles.contactSection}>
           <Text style={styles.subsectionTitle}>ဆက်သွယ်ရန်</Text>
@@ -328,7 +338,7 @@ export default function CheckoutStep1() {
             </View>
           )}
         </View>
-      </>
+    </>
   );
 
   return (
@@ -339,14 +349,20 @@ export default function CheckoutStep1() {
         rightContent="စုစုပေါင်း အဆင့် ၄ ဆင့်"
       />
 
-      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" style={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        ref={scroll}
+        automaticallyAdjustKeyboardInsets={!user}
+        keyboardShouldPersistTaps={user ? 'never' : 'handled'}
+        style={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Important Information Section */}
         <View style={styles.importantInfoSection}>
-          <View style={styles.sectionTitleContainer}>
+          <View style={[styles.sectionTitleContainer, !user && styles.guestTitle]}>
             <Text style={styles.sectionTitle}>အရေးကြီးသော </Text>
             <Text style={styles.sectionTitle}>အချက်အလက်များ</Text>
           </View>
-          <View style={styles.currentStepBadge}>
+          <View style={[styles.currentStepBadge, !user && styles.guestBadge]}>
             <Text style={styles.currentStepText}>အဆင့် နံပါတ် ၁</Text>
           </View>
         </View>
@@ -391,7 +407,7 @@ export default function CheckoutStep1() {
           </GuestCheckoutForm>
         ) : (
           registeredDetails
-       )}
+        )}
       </ScrollView>
 
       {/* Bottom Action Buttons */}
@@ -494,6 +510,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: 24,
+  },
+  guestTitle: {
+    flexShrink: 1,
+    marginRight: 8,
+  },
+  guestBadge: {
+    paddingHorizontal: 12,
   },
   currentStepText: {
     color: colors.text.primary,

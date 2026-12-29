@@ -45,7 +45,8 @@ export async function guestOptions() {
 
 export async function guestZone(address) {
   const { zones } = await guestOptions();
-  const zone = zones.find(z => z.city === address.city && z.township === address.township);
+  const zone = zones.find(z => typeof z?._id === 'string' && z._id.trim() &&
+    z.city === address.city && z.township === address.township);
   if (!zone) throw new Error('Zone unavailable');
   return { policyVersion: 2, deliveryZone: zone._id };
 }

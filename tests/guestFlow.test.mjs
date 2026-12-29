@@ -1,3 +1,4 @@
+import { guestStep } from './helpers/guestStep.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fixture, compileModule, light } from './helpers/cartFixture.mjs';
@@ -22,7 +23,7 @@ function client(app, state) {
       return state.receipt;
     }
     assert.equal(headers.Authorization, 'Bearer key');
-    if (url === '/checkout/options') return { zones: [zone], methods: state.methods, policyVersion: 2 };
+    if (url === '/checkout/options') return { zones: state.zones ?? [zone], methods: state.methods, policyVersion: 2 };
     if (url === '/checkout/quote') return { subTotal: 1000 };
     if (url === '/orders') {
       state.posts++;
@@ -119,4 +120,104 @@ test('lost KBZ response, restart, pending, paid, scoped progress and removal', a
   assert.ok(await guest.forgetReceipt(orderId, session));
   assert.deepEqual(await guest.guestReceiptIds(session), []);
   assert.equal(state.posts, 1);
+});
+
+for (const method of [COD, KPAY]) {
+  test('Step 1 through review and mock ' + method + ' uses verified guest contact and goods only', async () => {
+    const app = await fixture();
+    app.cart().addItem(light, 1);
+    await app.flushCart();
+    const state = { methods: [method], posts: 0 };
+    const guest = client(app, state);
+    const step = guestStep(app, guest, { data: [zone] });
+    step.fill();
+    const next = step.render().action;
+    await Promise.all(Array.from({ length: 10 }, () => next.onPress()));
+    assert.deepEqual(step.paths, ['/checkout-step2']);
+    const draft = app.checkout().checkoutData;
+    assert.deepEqual(draft.contactInfo, { name: 'Guest', phoneNumber: '09000000000' });
+    assert.equal(draft.addressInfo.fullAddress, 'Road');
+    assert.equal(draft.addressInfo.addressType, 'guest');
+    assert.equal(draft.addressInfo.deliveryZone, 'z');
+    const review = reviewCart(app.cart().items, draft.addressInfo);
+    assert.equal(review.orderSummary.grandTotal, 1000);
+    assert.equal(review.orderSummary.shippingFee, undefined);
+    app.checkout().setReview(review, app.cart().revision);
+    app.checkout().setPaymentMethod(method);
+    const result = await submit(guest, app);
+    assert.equal(result.kind, method === COD ? 'guestSuccess' : 'guestPending');
+    assert.equal(state.posts, 1);
+    if (method === COD) assert.equal(app.checkout().checkoutData.contactInfo, null);
+  });
+}
+
+test('offline retry retains typed data, then validation blocks incomplete and removed zones', async () => {
+  const app = await fixture();
+  let retries = 0;
+  const query = { isError: true, refetch: () => { retries++; } };
+  const guest = client(app, { methods: [COD], zones: [null, { ...zone, _id: '' }] });
+  const step = guestStep(app, guest, query);
+  const offline = step.render();
+  assert.ok(offline.action.disabled);
+  offline.form.onChange('name', 'Guest');
+  offline.presses[0].onPress();
+  Object.assign(query, { data: [zone], isError: false });
+  assert.equal(step.render().form.values.name, 'Guest');
+  await step.render().action.onPress();
+  assert.ok(step.render().form.errors.phone);
+  step.fill();
+  await step.render().action.onPress();
+  assert.equal(retries, 2);
+  assert.equal(step.render().modal.visible, true);
+  assert.deepEqual(step.paths, []);
+  assert.equal(app.checkout().checkoutData.addressInfo, null);
+  assert.equal(step.render().form.values.fullAddress, ' Road ');
+});
+
+test('Step 2 back restores fields, editing the address revalidates and resets review', async () => {
+  const app = await fixture();
+  const guest = client(app, { methods: [COD] });
+  const step = guestStep(app, guest, { data: [zone] });
+  step.fill();
+  await step.render().action.onPress();
+  step.blur();
+  app.checkout().setPaymentMethod(COD);
+  const back = guestStep(app, guest, { data: [zone] });
+  const { form } = back.render();
+  assert.deepEqual(form.values, {
+    name: 'Guest', phone: '09000000000', city: 'X', township: 'Y', fullAddress: 'Road',
+  });
+  form.onChange('fullAddress', 'New road');
+  await back.render().action.onPress();
+  assert.equal(app.checkout().checkoutData.addressInfo.fullAddress, 'New road');
+  assert.equal(app.checkout().checkoutData.paymentInfo, null);
+  await app.login('member');
+  assert.equal(app.checkout().checkoutData.contactInfo, null);
+  const query = {};
+  const registered = guestStep(app, guest, query).render();
+  assert.equal(registered.form, undefined);
+  assert.equal(query.enabled, false);
+  assert.ok(registered.presses.length);
+  await app.logout();
+  assert.equal(guestStep(app, guest, { data: [zone] }).render().form.values.name, '');
+});
+
+test('late zone response after leaving Step 1 or logging in cannot submit the guest draft', async () => {
+  for (const login of [false, true]) {
+    const app = await fixture();
+    let resolve;
+    const guestZone = () => new Promise(done => { resolve = done; });
+    const step = guestStep(app, { guestZone }, { data: [zone] });
+    step.fill();
+    const start = step.render();
+    const call = start.action.onPress();
+    if (login) {
+      await app.login('member');
+      assert.notEqual(step.render().key, start.key);
+    } else step.blur();
+    resolve({ policyVersion: 2, deliveryZone: 'z' });
+    await call;
+    assert.deepEqual(step.paths, []);
+    assert.equal(app.checkout().checkoutData.contactInfo, null);
+  }
 });
