@@ -1,9 +1,11 @@
 import GuestCheckoutForm from '../components/checkout/GuestCheckoutForm';
-import { guestZone } from '../services/order/guest';
-import { guestPhone } from '../utils/guestCheckout.mjs';
+import GuestLocationPicker from '../components/checkout/GuestLocationPicker';
+import { useQuery } from '@tanstack/react-query';
+import { guestOptions, guestZone } from '../services/order/guest';
+import { editGuest, guestLocations, guestPhone, validateGuest } from '../utils/guestCheckout.mjs';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  View, Alert,
+  View, Keyboard,
   Text,
   StyleSheet,
   Pressable,
@@ -24,7 +26,7 @@ import { useCartStore } from '../store/cartStore';
 import { getDeliveries } from '../services/delivery/getDeliveries';
 import { getDeliveryZone } from '../services/delivery/getDeliveryZone';
 import PageHeader from './components/PageHeader';
-import colors from '../constants/colors';
+import { colors } from '../constants/colors';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import DeliveryZoneErrorModal from './components/DeliveryZoneErrorModal';
@@ -75,15 +77,29 @@ export default function CheckoutStep1() {
   const user = useAuthStore(state => state.user);
   const book = useAddresses();
   const contact = useCheckoutStore(state => state.checkoutData.contactInfo);
-  const [name, setName] = useState(contact?.name || '');
-  const [phone, setPhone] = useState(contact?.phoneNumber || '');
   const resetDelivery = useCheckoutStore(state => state.resetDelivery);
   const saved = useCheckoutStore(state => state.checkoutData.addressInfo);
-  const guestAddress = saved?.addressType === 'guest' ? [{
-    _id: saved.addressId, city: saved.city, township: saved.township, address: saved.fullAddress,
-  }] : [];
-  const { addresses: userAddresses, focused, loading, error, retry } = user ? book :
-    { addresses: guestAddress, focused: false, loading: false, error: null, retry: book.retry };
+  const { addresses: userAddresses, focused, loading, error, retry } = book;
+  const sessionId = useCartStore(state => state.session);
+  const [values, setValues] = useState(() => {
+    const guest = !user && saved?.addressType === 'guest';
+    return {
+      name: guest ? contact?.name ?? '' : '', phone: guest ? contact?.phoneNumber ?? '' : '',
+      city: guest ? saved.city : '', township: guest ? saved.township : '',
+      fullAddress: guest ? saved.fullAddress : '',
+    };
+  });
+  const [submitted, setSubmitted] = useState(false);
+  const zones = useQuery({
+    queryKey: ['guest-zones', sessionId],
+    queryFn: async () => (await guestOptions()).zones,
+    enabled: !user && focused,
+    retry: false, gcTime: 0, networkMode: 'always',
+  });
+  const locations = guestLocations(zones.data ?? [], values.city);
+  const zoneError = zones.isError || !locations.cities.length;
+  const errors = user ? {} : validateGuest(values, locations);
+  const scroll = useRef(null);
   const [selectedAddressType, setSelectedAddressType] = useState(saved?.addressId ?? null);
   const inFlight = useRef(null);
   const [showErrorModal, setShowErrorModal] = useState(false);
@@ -105,10 +121,10 @@ export default function CheckoutStep1() {
   }, []));
 
   useEffect(() => {
-    if (!focused || loading || error) return;
+    if (!user || !focused || loading || error) return;
     if (!selectedAddressType && currentAddress) setSelectedAddressType(currentAddress._id);
     if (saved && !matchesAddress(saved, currentAddress)) resetDelivery();
-  }, [focused, loading, error, selectedAddressType, currentAddress, saved, resetDelivery]);
+  }, [user, focused, loading, error, selectedAddressType, currentAddress, saved, resetDelivery]);
 
   const selectAddress = id => {
     if (id === selectedAddressType) return;
@@ -118,13 +134,20 @@ export default function CheckoutStep1() {
     setSelectedAddressType(id);
   };
 
-  const disabled = loading || Boolean(error) || !currentAddress || isNavigating;
+  const disabled = isNavigating || (user
+    ? loading || Boolean(error) || !currentAddress
+    : zones.isFetching || zoneError);
   const proceed = async () => {
     if (disabled || inFlight.current) return;
     const session = useCartStore.getState().session;
-    if (!user && (!name.trim() || !guestPhone(phone))) {
-      Alert.alert('ပြန်စစ်ပါ', !name.trim() ? 'အမည် ဖြည့်ပါ။' : 'ဖုန်းနံပါတ် ပြန်စစ်ပါ။');
-      return;
+    if (!user) {
+      Keyboard.dismiss();
+      setSubmitted(true);
+      if (Object.keys(errors).length) {
+        if (errors.name || errors.phone) scroll.current?.scrollTo({ y: 0 });
+        else scroll.current?.scrollToEnd();
+        return;
+      }
     }
     const request = {};
     inFlight.current = request;
@@ -132,17 +155,17 @@ export default function CheckoutStep1() {
       useCartStore.getState().session === session && useCartStore.getState().owner === (user?._id ?? null);
     setIsNavigating(true);
     try {
-      const rates = !user ? await guestZone(currentAddress) : await resolveDelivery(currentAddress, getDeliveryZone, getDeliveries);
+      const rates = !user ? await guestZone(values) : await resolveDelivery(currentAddress, getDeliveryZone, getDeliveries);
       if (!current()) return;
       const checkout = useCheckoutStore.getState();
       checkout.resetDelivery();
-      checkout.setContactInfo(user ? { name: user.userName, phoneNumber: user.phoneNumber } : { name: name.trim(), phoneNumber: guestPhone(phone) });
+      checkout.setContactInfo(user ? { name: user.userName, phoneNumber: user.phoneNumber } : { name: values.name.trim(), phoneNumber: guestPhone(values.phone) });
       checkout.setAddressInfo({
-        addressId: currentAddress._id,
+        addressId: user ? currentAddress._id : rates.deliveryZone,
         addressType: user ? currentAddress._id : 'guest',
-        city: currentAddress.city,
-        township: currentAddress.township,
-        fullAddress: currentAddress.address,
+        city: user ? currentAddress.city : values.city,
+        township: user ? currentAddress.township : values.township,
+        fullAddress: user ? currentAddress.address : values.fullAddress.trim(),
         deliveryType: 'ဂိတ်ချနဲ့ ပို့မယ်',
         ...rates,
       });
@@ -151,6 +174,7 @@ export default function CheckoutStep1() {
       if (!current()) return;
       inFlight.current = null;
       setIsNavigating(false);
+      if (!user && error?.message === 'Zone unavailable') void zones.refetch();
       setModalMessage(error?.message === 'Zone unavailable'
         ? 'ဤလိပ်စာသို့ ပို့ဆောင်၍ မရပါ။ အခြားလိပ်စာ ရွေးပါ။'
         : 'ပို့ဆောင်နိုင်မှု မစစ်နိုင်သေးပါ။ ထပ်မံကြိုးစားပါ။');
@@ -158,41 +182,9 @@ export default function CheckoutStep1() {
     }
   };
 
-  return (
-    <SafeAreaView style={styles.container}>
-      <PageHeader
-        title="စစ်ဆေးပါ"
-        showBackButton={true}
-        rightContent="စုစုပေါင်း အဆင့် ၄ ဆင့်"
-      />
-
-      <ScrollView keyboardShouldPersistTaps="handled" style={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Important Information Section */}
-        <View style={styles.importantInfoSection}>
-          <View style={styles.sectionTitleContainer}>
-            <Text style={styles.sectionTitle}>အရေးကြီးသော </Text>
-            <Text style={styles.sectionTitle}>အချက်အလက်များ</Text>
-          </View>
-          <View style={styles.currentStepBadge}>
-            <Text style={styles.currentStepText}>အဆင့် နံပါတ် ၁</Text>
-          </View>
-        </View>
-
-        {error && (
-          <View style={styles.errorContainer}>
-            <Text style={styles.errorText}>{error}</Text>
-            <Pressable onPress={retry}><Text>ပြန်စစ်မယ်</Text></Pressable>
-          </View>
-        )}
-
+  const registeredDetails = user && (
+      <>
         {/* Contact Information */}
-        {!user ? (
-          <GuestCheckoutForm
-            values={{ name, phone }}
-            busy={isNavigating}
-            onChange={(field, value) => (field === 'name' ? setName : setPhone)(value)}
-          />
-        ) : (
         <View style={styles.contactSection}>
           <Text style={styles.subsectionTitle}>ဆက်သွယ်ရန်</Text>
           <View style={styles.contactCards}>
@@ -230,7 +222,6 @@ export default function CheckoutStep1() {
           </View>
         </View>
 
-        )}
         {/* Delivery Address */}
         <View style={styles.deliverySection}>
           <View style={styles.deliveryHeader}>
@@ -240,7 +231,7 @@ export default function CheckoutStep1() {
 
             <Pressable
               style={styles.addButton}
-              onPress={() => router.push(user ? '/add-address' : '/add-address?guest=1')}
+              onPress={() => router.push('/add-address')}
             >
               <Text style={styles.addButtonText}>လိပ်စာ ထည့်မယ်</Text>
             </Pressable>
@@ -337,6 +328,70 @@ export default function CheckoutStep1() {
             </View>
           )}
         </View>
+      </>
+  );
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <PageHeader
+        title="စစ်ဆေးပါ"
+        showBackButton={true}
+        rightContent="စုစုပေါင်း အဆင့် ၄ ဆင့်"
+      />
+
+      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" style={styles.content} showsVerticalScrollIndicator={false}>
+        {/* Important Information Section */}
+        <View style={styles.importantInfoSection}>
+          <View style={styles.sectionTitleContainer}>
+            <Text style={styles.sectionTitle}>အရေးကြီးသော </Text>
+            <Text style={styles.sectionTitle}>အချက်အလက်များ</Text>
+          </View>
+          <View style={styles.currentStepBadge}>
+            <Text style={styles.currentStepText}>အဆင့် နံပါတ် ၁</Text>
+          </View>
+        </View>
+
+        {user && error && (
+          <View style={styles.errorContainer}>
+            <Text style={styles.errorText}>{error}</Text>
+            <Pressable onPress={retry}><Text>ပြန်စစ်မယ်</Text></Pressable>
+          </View>
+        )}
+
+        {!user ? (
+          <GuestCheckoutForm
+            values={values}
+            busy={isNavigating}
+            errors={submitted ? errors : {}}
+            onChange={(field, value) => setValues(prev => editGuest(prev, field, value))}
+          >
+            {zones.isFetching ? (
+              <ActivityIndicator style={styles.deliverySection} color={colors.primary} accessibilityLabel="မြို့နယ်စာရင်း ရယူနေသည်" />
+            ) : zoneError ? (
+              <View style={styles.errorContainer}>
+                <Text style={styles.errorText}>{zones.isError
+                  ? 'မြို့နှင့် မြို့နယ်စာရင်း ရယူ၍ မရသေးပါ။'
+                  : 'လတ်တလော ပို့ဆောင်နိုင်သော မြို့နယ် မရှိသေးပါ။'}</Text>
+                <Pressable accessibilityRole="button" style={styles.retry} onPress={() => zones.refetch()}>
+                  <Text style={styles.addButtonText}>ပြန်စစ်မယ်</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <>
+                <GuestLocationPicker label="မြို့" icon="business-outline"
+                  value={values.city} options={locations.cities} disabled={isNavigating}
+                  error={submitted && errors.city}
+                  onSelect={city => setValues(prev => editGuest(prev, 'city', city))} />
+                <GuestLocationPicker label="မြို့နယ်" icon="home-outline"
+                  value={values.township} options={locations.townships} disabled={isNavigating}
+                  error={submitted && errors.township}
+                  onSelect={township => setValues(prev => editGuest(prev, 'township', township))} />
+              </>
+            )}
+          </GuestCheckoutForm>
+        ) : (
+          registeredDetails
+       )}
       </ScrollView>
 
       {/* Bottom Action Buttons */}
@@ -646,6 +701,10 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '500',
     color: colors.text.light,
+  },
+  retry: {
+    alignSelf: 'center', marginTop: 10, paddingHorizontal: 18, paddingVertical: 10,
+    backgroundColor: colors.button.primary, borderRadius: 24,
   },
   errorContainer: {
     backgroundColor: '#FFE6E6',
