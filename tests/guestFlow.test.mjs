@@ -17,6 +17,7 @@ function client(app, state) {
   const secure = { getItemAsync: async k => db.get(k), deleteItemAsync: async k => db.delete(k),
     setItemAsync: async (k, value) => db.set(k, value) };
   async function api({ url, data, headers }) {
+    (state.requests ??= []).push(url);
     if (url === '/session') return { token: 'key', expiresAt: '2099-01-01' };
     if (url.endsWith('/status')) {
       assert.equal(headers.Authorization, 'Bearer track');
@@ -24,9 +25,13 @@ function client(app, state) {
     }
     assert.equal(headers.Authorization, 'Bearer key');
     if (url === '/checkout/zones') return { zones: state.zones ?? [zone], policyVersion: 2 };
-    if (url === '/checkout/payment-methods') return { methods: state.methods, policyVersion: 2 };
+    if (url === '/checkout/payment-methods') {
+      if (state.paymentError) throw state.paymentError;
+      return { methods: state.methods, reason: state.reason, policyVersion: 2 };
+    }
     if (url === '/checkout/quote') return { subTotal: 1000 };
     if (url === '/orders') {
+      if (state.rejected) throw { response: { status: 422, data: { success: false, code: state.rejected } } };
       state.posts++;
       assert.equal(data.recipient.name, 'Guest');
       assert.equal(data.paidAmount, undefined);
@@ -220,5 +225,48 @@ test('late zone response after leaving Step 1 or logging in cannot submit the gu
     await call;
     assert.deepEqual(step.paths, []);
     assert.equal(app.checkout().checkoutData.contactInfo, null);
+  }
+});
+
+test('guest contact, address and goods-only review do not read failed payment settings', async () => {
+  const app = await fixture();
+  app.cart().addItem(light, 1);
+  const state = { paymentError: { response: { status: 503, data: { code: 'SETTINGS_UNAVAILABLE' } } } };
+  const guest = client(app, state);
+  const step = guestStep(app, guest, { data: await guest.guestZones() });
+  step.fill();
+  await step.render().action.onPress();
+  assert.deepEqual(step.paths, ['/checkout-step2']);
+  const address = app.checkout().checkoutData.addressInfo;
+  const review = reviewCart(app.cart().items, address);
+  assert.equal(review.orderSummary.grandTotal, 1000);
+  assert.deepEqual(state.requests, ['/session', '/checkout/zones', '/checkout/zones']);
+  await assert.rejects(guest.guestMethods(), e => e.response?.status === 503);
+  Object.assign(state, { paymentError: null, methods: [], reason: 'ALL_DISABLED' });
+  assert.equal((await guest.guestMethods()).reason, 'ALL_DISABLED');
+  state.reason = 'KPAY_UNAVAILABLE';
+  assert.equal((await guest.guestMethods()).reason, 'KPAY_UNAVAILABLE');
+  Object.assign(state, { methods: [COD], reason: undefined });
+  assert.deepEqual((await guest.guestMethods()).methods, [COD]);
+  assert.deepEqual(state.requests.slice(3), Array(4).fill('/checkout/payment-methods'));
+  assert.equal(app.checkout().checkoutData.addressInfo, address);
+  assert.equal(app.cart().items.length, 1);
+});
+
+test('last-minute payment failures return to methods, area failures to address, without pending orders', async () => {
+  for (const [problem, expected, posted] of [
+    [{ paymentError: new Error('timeout') }, 'method', false],
+    [{ zones: [] }, 'zone', false],
+    [{ rejected: 'PAYMENT_DISABLED' }, 'method', true],
+    [{ rejected: 'ZONE_UNAVAILABLE' }, 'zone', true],
+  ]) {
+    const app = await basket(COD);
+    const state = { methods: [COD], ...problem };
+    const guest = client(app, state);
+    assert.equal((await submit(guest, app)).kind, expected);
+    assert.equal(state.requests.includes('/orders'), posted);
+    assert.equal(await guest.pendingGuest(), null);
+    assert.equal(app.cart().items.length, 1);
+    assert.equal(app.checkout().checkoutData.addressInfo.fullAddress, 'Road');
   }
 });
