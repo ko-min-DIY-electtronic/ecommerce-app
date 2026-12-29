@@ -112,6 +112,9 @@ export default function CheckoutStep4() {
     } else if (result.kind === 'review' || result.kind === 'rejected') {
       setModalMessage('အော်ဒါ မတင်ရသေးပါ။ ပစ္စည်း၊ လိပ်စာနဲ့ ပေးချေရမယ့်ငွေကို ပြန်စစ်ပါ။');
       setShowErrorModal(true);
+    } else if (result.kind === 'zone') {
+      Alert.alert('ပို့ဆောင်ရန် လိပ်စာ', 'ဤမြို့နယ်ကို ပို့ဆောင်၍ မရတော့ပါ။ လိပ်စာ ပြန်ရွေးပေးပါ။');
+      router.replace('/checkout-step1');
     } else if (result.kind === 'method') {
       Alert.alert('အသိပေးချက်', 'ငွေချေနည်း ပြန်ရွေးပါ။');
       router.replace('/checkout-step3');

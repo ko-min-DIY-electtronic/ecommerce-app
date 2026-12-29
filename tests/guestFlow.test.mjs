@@ -23,7 +23,8 @@ function client(app, state) {
       return state.receipt;
     }
     assert.equal(headers.Authorization, 'Bearer key');
-    if (url === '/checkout/options') return { zones: state.zones ?? [zone], methods: state.methods, policyVersion: 2 };
+    if (url === '/checkout/zones') return { zones: state.zones ?? [zone], policyVersion: 2 };
+    if (url === '/checkout/payment-methods') return { methods: state.methods, policyVersion: 2 };
     if (url === '/checkout/quote') return { subTotal: 1000 };
     if (url === '/orders') {
       state.posts++;
@@ -91,12 +92,12 @@ test('unavailable provider, malformed switch and switch change after choosing a 
   const app = await basket(COD);
   const state = { methods: [COD], posts: 0 };
   const guest = client(app, state);
-  assert.deepEqual((await guest.guestOptions()).methods, [COD]);
+  assert.deepEqual((await guest.guestMethods()).methods, [COD]);
   state.methods = [KPAY];
   assert.equal((await submit(guest, app)).kind, 'method');
   assert.equal(state.posts, 0);
   state.methods = ['invalid'];
-  await assert.rejects(guest.guestOptions());
+  await assert.rejects(guest.guestMethods());
   state.methods = [COD];
   assert.equal((await submit(guest, app)).kind, 'guestSuccess');
   assert.equal(state.posts, 1);

@@ -1,3 +1,4 @@
+import { openStoreDialer, storeNumber } from '../utils/storeDialer';
 import CourierNotice from '../components/CourierNotice';
 import React, { useCallback, useRef, useState } from 'react';
 import {
@@ -17,9 +18,17 @@ import { useCartStore } from '../store/cartStore';
 import { useCheckoutStore } from '../store/checkoutStore';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import PageHeader from './components/PageHeader';
-import colors from '../constants/colors';
+import { colors } from '../constants/colors';
 import { useAuthStore } from '../store/authStore';
 import { loadMethods } from '../services/order/checkoutFlow';
+
+const guestIssues = {
+  ALL_DISABLED: 'ဆိုင်က ငွေချေနည်းအားလုံးကို ခေတ္တပိတ်ထားပါတယ်။',
+  KPAY_UNAVAILABLE: 'KBZPay ကို လောလောဆယ် အသုံးပြုလို့ မရသေးပါ။',
+  NETWORK: 'ဆာဗာနဲ့ ချိတ်ဆက်လို့ မရသေးပါ။ အင်တာနက်လိုင်းကို စစ်ပြီး ပြန်စမ်းပေးပါ။',
+  GUEST_EXPIRED: 'ဧည့်သည်အဖြစ် အသုံးပြုချိန် ကုန်ဆုံးသွားပါပြီ။ ပြန်စစ်ပေးပါ။',
+  CHECKOUT_PAUSED: 'လက်ရှိ အော်ဒါလက်ခံခြင်း ခေတ္တရပ်ထားပါတယ်။',
+};
 
 export default function CheckoutStep3() {
   const router = useRouter();
@@ -29,7 +38,7 @@ export default function CheckoutStep3() {
   const [isNavigating, setIsNavigating] = useState(false);
   const [isLoadingCOD, setIsLoadingCOD] = useState(true);
   const [retry, setRetry] = useState(0);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState(null);
   const moving = useRef(false);
 
   useFocusEffect(useCallback(() => {
@@ -40,19 +49,23 @@ export default function CheckoutStep3() {
     setIsNavigating(false);
     setIsLoadingCOD(true);
     setMethods([]);
-    setError(false);
+    setError(null);
+    setSelectedPaymentMethod(null);
     if (!useCartStore.getState().ready || useCartStore.getState().owner !== owner) {
-      setError(true);
+      setError('SESSION');
       setIsLoadingCOD(false);
       return;
     }
-    loadMethods(owner).then(({ methods: allowed }) => {
+    loadMethods(owner).then(({ methods: allowed, reason }) => {
       if (!current()) return;
       const previous = useCheckoutStore.getState().checkoutData.paymentInfo?.selectedMethod;
       setMethods(allowed);
+      if (!allowed.length) setError(reason ?? null);
       setSelectedPaymentMethod(allowed.includes(previous) ? previous : allowed[0] ?? null);
-    }).catch(() => {
-      if (current()) setError(true);
+    }).catch(failure => {
+      if (!current()) return;
+      const network = failure?.isAxiosError && !failure.response;
+      setError(network ? 'NETWORK' : failure?.response?.data?.code ?? 'SETTINGS_UNAVAILABLE');
     }).finally(() => {
       if (current()) setIsLoadingCOD(false);
     });
@@ -123,6 +136,20 @@ export default function CheckoutStep3() {
                 <View style={styles.loadingContainer}>
                   <ActivityIndicator size="small" color={colors.primary} />
                   <Text style={styles.loadingText}>စစ်ဆေးနေသည်...</Text>
+                </View>
+              ) : !methods.length && owner === null ? (
+                <View style={styles.paymentIssue}>
+                  <Text accessibilityLiveRegion="polite" style={styles.issueText}>
+                    {guestIssues[error] ?? 'ငွေချေနည်းတွေကို လောလောဆယ် စစ်ဆေးလို့ မရသေးပါ။ ခဏနေရင် ပြန်စစ်ပေးပါ။'}
+                  </Text>
+                  <Pressable accessibilityRole="button" style={styles.retryButton}
+                    onPress={() => { setIsLoadingCOD(true); setRetry(value => value + 1); }}>
+                    <Text style={styles.retryLabel}>ပြန်စစ်မယ်</Text>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" style={styles.callButton} onPress={openStoreDialer}>
+                    <Ionicons name="call-outline" size={18} color={colors.primary} />
+                    <Text style={styles.callLabel}>ဆိုင်ကို ဖုန်းခေါ်မယ်{'\n'}{storeNumber}</Text>
+                  </Pressable>
                 </View>
               ) : !methods.length ? (
                 <Pressable onPress={() => setRetry(value => value + 1)}>
@@ -333,6 +360,12 @@ const styles = StyleSheet.create({
     color: colors.text.primary,
     marginBottom: 12,
   },
+  paymentIssue: { alignItems: 'center', gap: 12 },
+  issueText: { fontFamily: 'NotoSansMyanmar-Regular', color: colors.text.secondary, textAlign: 'center' },
+  retryButton: { paddingHorizontal: 26, paddingVertical: 10, borderRadius: 24, backgroundColor: colors.primary },
+  retryLabel: { fontFamily: 'NotoSansMyanmar-Regular', color: colors.white },
+  callButton: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
+  callLabel: { fontFamily: 'NotoSansMyanmar-Regular', color: colors.primary, textAlign: 'center', flexShrink: 1 },
   paymentOptionsCard: {
     backgroundColor: colors.background.secondary,
     borderRadius: 12,

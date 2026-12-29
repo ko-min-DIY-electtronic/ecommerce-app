@@ -1,4 +1,4 @@
-import { guestOptions, guestZone, guestBusy, submitGuest } from './guest';
+import { guestMethods, guestZone, guestBusy, submitGuest } from './guest';
 import { useCartStore } from '../../store/cartStore';
 import { useCheckoutStore } from '../../store/checkoutStore';
 import { createSubmission, paymentOptions } from '../../utils/checkoutSubmission.mjs';
@@ -12,7 +12,7 @@ import { createOrder } from './createOrder';
 import lookup from '../products/getProductById';
 import { validateCart } from '../../utils/stockReview.mjs';
 
-export const loadMethods = owner => owner === null ? guestOptions() : paymentOptions(owner, getUserProfileById, getSwitches);
+export const loadMethods = owner => owner === null ? guestMethods() : paymentOptions(owner, getUserProfileById, getSwitches);
 export const checkStock = (snapshot, options) => validateCart(snapshot, lookup, options);
 
 export async function refreshDelivery(owner, info) {

@@ -1,4 +1,4 @@
-import { guestOptions } from '../services/order/guest';
+import { guestZones } from '../services/order/guest';
 import { useCheckoutStore } from '../store/checkoutStore';
 import {
   View,
@@ -59,7 +59,7 @@ export default function AddAddress() {
     try {
       setLoadingDeliveries(true);
       setDeliveryError(null);
-      const response = guest ? { status: 'success', data: (await guestOptions()).zones } : await getDeliveries();
+      const response = guest ? { status: 'success', data: await guestZones() } : await getDeliveries();
 
       if (response.status === 'success' && response.data) {
         setDeliveries(response.data);

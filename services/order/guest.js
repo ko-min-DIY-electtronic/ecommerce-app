@@ -28,23 +28,37 @@ async function sessionToken() {
   return value.token;
 }
 
-export async function guestOptions() {
+async function guestToken() {
   if (!starting) starting = sessionToken().finally(() => { starting = null; });
-  const token = await starting;
+  return starting;
+}
+
+async function checkoutData(path, token) {
   try {
-    const data = await request('/checkout/options', token);
-    if (!Array.isArray(data.methods) || !Array.isArray(data.zones) || data.policyVersion !== 2 ||
-        data.methods.some(method => !['cash-on-delivery', 'k-pay'].includes(method)) ||
-        new Set(data.methods).size !== data.methods.length) throw new Error();
-    return { ...data, token };
+    const data = await request('/checkout/' + path, token);
+    if (data.policyVersion !== 2) throw new Error('Invalid checkout policy');
+    return data;
   } catch (error) {
     if (error.response?.status === 401) await SecureStore.deleteItemAsync('guest.session');
-    throw new Error('Guest checkout unavailable');
+    throw error;
   }
 }
 
+export async function guestZones(token) {
+  const { zones } = await checkoutData('zones', token ?? await guestToken());
+  if (!Array.isArray(zones)) throw new Error('Invalid delivery areas');
+  return zones;
+}
+
+export async function guestMethods(token) {
+  const { methods, reason } = await checkoutData('payment-methods', token ?? await guestToken());
+  if (!Array.isArray(methods) || methods.some(m => !['cash-on-delivery', 'k-pay'].includes(m)) ||
+      new Set(methods).size !== methods.length) throw new Error('Invalid payment settings');
+  return { methods, reason };
+}
+
 export async function guestZone(address) {
-  const { zones } = await guestOptions();
+  const zones = await guestZones();
   const zone = zones.find(z => typeof z?._id === 'string' && z._id.trim() &&
     z.city === address.city && z.township === address.township);
   if (!zone) throw new Error('Zone unavailable');
@@ -89,10 +103,14 @@ export async function submitGuest(draft, current, validation, checkStock) {
     if (result.kind !== 'unchanged') return result;
     validation.onValidated?.();
     const payload = { ...orderRequest(draft), recipient: draft.contactInfo };
-    const { methods, zones, token } = await guestOptions();
-    if (!methods.includes(payload.paymentMethod)) return { kind: 'method' };
-    if (!zones.some(z => z._id === payload.deliveryZone && z.city === draft.addressInfo.city &&
-      z.township === draft.addressInfo.township)) return { kind: 'review' };
+    const token = await guestToken();
+    const zones = await guestZones(token);
+    if (!zones.some(z => z?._id === payload.deliveryZone && z.city === draft.addressInfo.city &&
+      z.township === draft.addressInfo.township)) return { kind: 'zone' };
+    // This is still before the order POST. A settings failure is safe to retry at Step 3.
+    const payments = await guestMethods(token).catch(() => null);
+    if (!valid()) return { kind: 'stale' };
+    if (!payments?.methods.includes(payload.paymentMethod)) return { kind: 'method' };
     const quote = await request('/checkout/quote', token, payload);
     if (quote.subTotal !== payload.expectedTotal || !valid()) return { kind: 'review' };
     const attempt = { attemptId: payload.attemptId, token, revision: snapshot.revision,
@@ -109,8 +127,10 @@ export async function submitGuest(draft, current, validation, checkStock) {
     if (outcome === 'accepted') return { kind: 'guestSuccess', orderId: data.orderId };
     return { kind: 'guestPending', redirect: data.kpay };
   } catch (error) {
+    if (!marked && error.response?.data?.code === 'ZONE_UNAVAILABLE') return { kind: 'zone' };
     if (marked && [401, 422, 429].includes(error.response?.status) && error.response?.data?.success === false) {
       await SecureStore.deleteItemAsync('guest.pending');
+      if (error.response.data.code === 'ZONE_UNAVAILABLE') return { kind: 'zone' };
       return { kind: error.response.data.code === 'PAYMENT_DISABLED' ? 'method' : 'rejected' };
     }
     return { kind: marked ? 'guestPending' : 'retry' };

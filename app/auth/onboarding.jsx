@@ -1,5 +1,5 @@
-import React, { useRef } from 'react';
-import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useAuthStore } from '../../store/authStore';
@@ -7,25 +7,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Button from '../components/Button';
 import { colors } from '../../constants/colors';
 
-const storePhone = '09 665 055 889';
-const dialUrl = 'tel:' + storePhone.replaceAll(' ', '');
+import { storeNumber as storePhone, openStoreDialer as openDialer } from '../../utils/storeDialer';
 
 export default function OnboardingScreen() {
   const { continueAsGuest } = useAuthStore();
-  const openingDialer = useRef(false);
-
-  const openDialer = async () => {
-    if (openingDialer.current) return;
-    openingDialer.current = true;
-    try {
-      await Linking.openURL(dialUrl);
-    } catch {
-      Alert.alert('ဖုန်းခေါ်မျက်နှာပြင် ဖွင့်မရပါ။', 'ဆိုင်ဖုန်း ' + storePhone);
-    } finally {
-      openingDialer.current = false;
-    }
-  };
-
   const handleGuestLogin = () => {
     continueAsGuest();
     router.replace('/(tabs)');

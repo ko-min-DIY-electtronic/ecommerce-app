@@ -1,3 +1,4 @@
+import { storeDialUrl, openStoreDialer } from '../utils/storeDialer';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, BackHandler, Linking, StyleSheet, Text } from 'react-native';
@@ -23,6 +24,7 @@ function Storefront({ origin, returning }: { origin: string; returning: boolean 
   const [source, setSource] = useState(() => ({ uri: returning ? returnUrl : origin }));
   const webView = useRef<WebView>(null);
   const loaded = useRef(false);
+  const trustedPage = useRef(false);
   const canGoBack = useRef(false);
   const openingPayment = useRef(false);
   const waitingForReturn = useRef(false);
@@ -99,11 +101,18 @@ function Storefront({ origin, returning }: { origin: string; returning: boolean 
         originWhitelist={['*']}
         injectedJavaScriptBeforeContentLoaded={bridge}
         injectedJavaScript={bridge}
-        onLoadStart={() => { loaded.current = false; }}
-        onLoadEnd={() => { loaded.current = true; }}
+        onLoadStart={() => { loaded.current = false; trustedPage.current = false; }}
+        onLoadEnd={({ nativeEvent }) => {
+          loaded.current = true;
+          trustedPage.current = parseUrl(nativeEvent.url)?.origin === origin;
+        }}
         onNavigationStateChange={(navigation) => { canGoBack.current = navigation.canGoBack; }}
         onShouldStartLoadWithRequest={(request) => {
           if (parseUrl(request.url)?.origin === origin) return true;
+          if (request.url === storeDialUrl && trustedPage.current && request.isTopFrame !== false) {
+            void openStoreDialer();
+            return false;
+          }
           const paymentUrl = getKbzpayUrl(request.url);
           if (paymentUrl && request.isTopFrame !== false) openPayment(paymentUrl);
           return false;

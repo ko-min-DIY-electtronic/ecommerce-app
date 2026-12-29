@@ -1,3 +1,4 @@
+import { compileModule } from './helpers/cartFixture.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadJsx } from './helpers/loadJsx.mjs';
@@ -6,6 +7,9 @@ function welcome(openURL) {
   const alerts = [];
   const colors = { text: {}, background: {} };
   const Screen = loadJsx('app/auth/onboarding.jsx', {
+    '../../utils/storeDialer': compileModule('utils/storeDialer.ts')({
+      'react-native': { Linking: { openURL }, Alert: { alert: (...args) => alerts.push(args) } },
+    }),
     react: { useRef: current => ({ current }) },
     'react-native': {
       StyleSheet: { create: value => value }, Alert: { alert: (...args) => alerts.push(args) },

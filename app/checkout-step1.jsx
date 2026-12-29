@@ -1,7 +1,7 @@
 import GuestCheckoutForm from '../components/checkout/GuestCheckoutForm';
 import GuestLocationPicker from '../components/checkout/GuestLocationPicker';
 import { useQuery } from '@tanstack/react-query';
-import { guestOptions, guestZone } from '../services/order/guest';
+import { guestZones, guestZone } from '../services/order/guest';
 import { editGuest, guestLocations, guestPhone, validateGuest } from '../utils/guestCheckout.mjs';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
@@ -96,7 +96,7 @@ function CheckoutDetails({ user, sessionId }) {
   const [submitted, setSubmitted] = useState(false);
   const zones = useQuery({
     queryKey: ['guest-zones', sessionId],
-    queryFn: async () => (await guestOptions()).zones,
+    queryFn: () => guestZones(),
     enabled: !user && focused,
     retry: false, gcTime: 0, networkMode: 'always',
   });
