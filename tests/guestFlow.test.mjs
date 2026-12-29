@@ -19,8 +19,9 @@ function client(app, state) {
   async function api({ url, data, headers }) {
     (state.requests ??= []).push(url);
     if (url === '/session') return { token: 'key', expiresAt: '2099-01-01' };
-    if (url.endsWith('/status')) {
+    if (url.endsWith('/status') || url.endsWith('/detail')) {
       assert.equal(headers.Authorization, 'Bearer track');
+      if (state.readOrder) return state.readOrder(url);
       return state.receipt;
     }
     assert.equal(headers.Authorization, 'Bearer key');
@@ -105,6 +106,27 @@ test('unavailable provider, malformed switch and switch change after choosing a 
   await assert.rejects(guest.guestMethods());
   state.methods = [COD];
   assert.equal((await submit(guest, app)).kind, 'guestSuccess');
+  assert.equal(state.posts, 1);
+});
+
+test('guest history loads summaries only, then opens one local purchase without resubmitting', async () => {
+  const app = await basket(COD);
+  const state = { methods: [COD], posts: 0 };
+  const guest = client(app, state);
+  await submit(guest, app);
+  const { session } = app.cart();
+  const createdAt = '2026-12-29T00:00:00Z';
+  const products = [{ name: 'Fixture', quantity: 2, unitPrice: 500 }];
+  state.readOrder = url => ({ ...state.receipt, createdAt, ...(url.endsWith('/detail') && { products }) });
+  state.requests = [];
+  assert.deepEqual(await guest.guestHistory(session), [
+    { _id: orderId, status: 'pending', courier: true, createdAt, missingDate: false },
+  ]);
+  assert.equal(await guest.guestDetail('9'.repeat(24), session), null);
+  const detail = await guest.guestDetail(orderId, session);
+  assert.deepEqual(detail.products, products);
+  assert.equal(detail._id, orderId);
+  assert.deepEqual(state.requests, ['/orders/' + orderId + '/status', '/orders/' + orderId + '/detail']);
   assert.equal(state.posts, 1);
 });
 

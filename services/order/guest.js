@@ -13,9 +13,9 @@ const cart = useCartStore.getState;
 const checkout = useCheckoutStore.getState;
 let starting, submitting = false;
 
-async function request(path, key, body) {
+async function request(path, key, body, signal) {
   const response = await client.request({ url: path, headers: key ? { Authorization: 'Bearer ' + key } : {},
-    method: body ? 'POST' : 'GET', data: body });
+    method: body ? 'POST' : 'GET', data: body, signal });
   if (!response.data?.success || !response.data.data) throw new Error('Guest checkout unavailable');
   return response.data.data;
 }
@@ -165,26 +165,63 @@ export async function forgetMissing(session) {
 }
 
 const ownsSession = session => cart().ready && cart().owner === null && cart().session === session;
+const validId = id => typeof id === 'string' && /^[a-f\d]{24}$/.test(id);
 export async function guestReceiptIds(session) {
   const ids = await read('receipts');
-  return ownsSession(session) && Array.isArray(ids) ? ids.filter(id => /^[a-f\d]{24}$/.test(id)) : [];
+  return ownsSession(session) && Array.isArray(ids) ? [...new Set(ids.filter(validId))] : [];
 }
 
-export async function guestProgress(id, session) {
-  if (!ownsSession(session) || !/^[a-f\d]{24}$/.test(id)) return null;
+// Reading history never settles a payment or changes the cart.
+async function readOrder(id, session, kind, signal) {
+  const current = () => ownsSession(session) && !signal?.aborted;
+  if (!current() || !validId(id)) return null;
   const receipt = await read('receipt.' + id);
-  if (receipt?.orderId !== id || !receipt.trackingToken || !ownsSession(session)) return null;
-  const data = await request('/orders/' + id + '/status', receipt.trackingToken);
-  if (!ownsSession(session) || data?.orderId !== id || data.paymentMethod !== receipt.method ||
-      data.finalAmount !== receipt.expectedTotal) return null;
+  if (receipt?.orderId !== id || !receipt.trackingToken || !current()) return null;
+  const data = await request('/orders/' + id + '/' + kind, receipt.trackingToken, undefined, signal);
+  if (!current() || data?.orderId !== id || data.paymentMethod !== receipt.method ||
+      !['cash-on-delivery', 'k-pay'].includes(data.paymentMethod) ||
+      !Number.isFinite(data.finalAmount) || data.finalAmount !== receipt.expectedTotal ||
+      !Number.isFinite(data.paidAmount) || data.paidAmount < 0 ||
+      !['pending', 'confirmed', 'on-delivery', 'success', 'cancelled'].includes(data.status)) return null;
   return { ...data, outcome: guestOutcome(data, receipt) };
+}
+
+export const guestProgress = (id, session, signal) => readOrder(id, session, 'status', signal);
+
+export async function guestHistory(session, signal, progress) {
+  const ids = await guestReceiptIds(session);
+  const rows = [];
+  // Newest first. Limit concurrent requests even on devices with many receipts.
+  for (let i = 0; i < ids.length; i += 4) {
+    if (signal?.aborted || !ownsSession(session)) return [];
+    const batch = await Promise.all(ids.slice(i, i + 4).map(async id => {
+      const row = await guestProgress(id, session, signal).catch(() => null);
+      return row ? { _id: id, status: row.status, createdAt: row.createdAt,
+        missingDate: !Date.parse(row.createdAt), courier: row.deliveryPaymentType === 'pay_to_courier' }
+        : { _id: id, unavailable: true };
+    }));
+    if (signal?.aborted || !ownsSession(session)) return [];
+    rows.push(...batch);
+    if (i + 4 < ids.length) progress?.(rows.slice());
+  }
+  return rows;
+}
+
+export async function guestDetail(id, session, signal) {
+  if (!validId(id) || !(await guestReceiptIds(session)).includes(id)) return null;
+  const data = await readOrder(id, session, 'detail', signal);
+  if (data?.deliveryPaymentType !== 'pay_to_courier' || !Array.isArray(data.products) ||
+      data.products.some(item => !item || typeof item !== 'object' ||
+        (item.name != null && typeof item.name !== 'string') ||
+        (item.productCode != null && typeof item.productCode !== 'string')) ||
+      !(await guestReceiptIds(session)).includes(id) || signal?.aborted) return null;
+  return { ...data, _id: id };
 }
 
 export async function forgetReceipt(id, session) {
   const ids = await guestReceiptIds(session);
   const active = await pendingGuest();
-  if (!ownsSession(session) || submitting || resolving || !ids.includes(id)) return false;
-  if (active?.orderId === id) await SecureStore.deleteItemAsync('guest.pending');
+  if (!ownsSession(session) || submitting || resolving || !ids.includes(id) || active?.orderId === id) return false;
   await SecureStore.deleteItemAsync('guest.receipt.' + id);
   await save('receipts', ids.filter(value => value !== id));
   return true;

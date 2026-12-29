@@ -16,7 +16,9 @@ export default function OrderSuccess() {
   useEffect(() => {
     let active = true;
     if (guestId && session !== null) guestReceiptIds(session).then(ids => {
-      if (active && ids.includes(guestId)) setSaved({ session, guestId });
+      if (active) setSaved({ session, guestId, available: ids.includes(guestId) });
+    }).catch(() => {
+      if (active) setSaved({ session, guestId, available: false });
     }).catch(() => {});
     return () => { active = false; };
   }, [guestId, session]);
@@ -54,7 +56,7 @@ export default function OrderSuccess() {
         </View>
 
         {/* Order Details (if available) */}
-        {guestId && saved?.session === session && saved.guestId === guestId && (
+        {guestId && saved?.available && saved.session === session && saved.guestId === guestId && (
           <View style={styles.orderDetailsContainer}>
             <Text selectable style={styles.orderDetailsTitle}>#{guestId}</Text>
             <Text style={styles.orderDetailsSubtitle}>အော်ဒါအမှတ်ကို သိမ်းထားပါ။ ဒီစက်မှသာ ပြန်စစ်နိုင်ပါသည်။</Text>
@@ -79,9 +81,15 @@ export default function OrderSuccess() {
       <View style={styles.buttonContainer}>
         <Pressable
           style={styles.orderDetailsButton}
+          disabled={Boolean(guestId && (saved?.session !== session || saved?.guestId !== guestId))}
           onPress={() => {
             // Navigate to order details page
-            router.push(guestId ? '/guest-orders' : '/order-history');
+            if (!guestId) return router.push('/order-history');
+            if (saved?.available && saved.session === session && saved.guestId === guestId) {
+              router.replace({ pathname: '/guest-order-detail/[id]', params: { id: guestId, from: 'success' } });
+            } else {
+              router.replace('/guest-orders?from=success');
+            }
           }}
         >
           <Text style={styles.orderDetailsButtonText}>အော်ဒါအသေးစိတ်</Text>

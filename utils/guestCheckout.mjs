@@ -14,6 +14,15 @@ export function guestOutcome(data, attempt) {
     data.paidAmount === data.finalAmount ? 'accepted' : 'pending';
 }
 
+export function guestPayment(order) {
+  if (order.paymentMethod === 'cash-on-delivery') return { label: 'အိမ်အရောက်ငွေချေ' };
+  const verified = order.outcome === 'accepted' && !order.paymentReview;
+  const message = order.paymentReview ? 'ဆိုင်မှ ပြန်စစ်ရန်'
+    : order.status === 'cancelled' ? 'ပယ်ဖျက်ပြီး'
+    : verified ? 'ငွေဝင်ပြီး' : 'ငွေဝင်ကြောင်း အတည်မပြုနိုင်သေးပါ';
+  return { label: 'KBZPay', verified, message };
+}
+
 export function guestLocations(zones, city) {
   const cities = new Set();
   const townships = new Set();
