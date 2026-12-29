@@ -1,8 +1,9 @@
+import GuestCheckoutForm from '../components/checkout/GuestCheckoutForm';
 import { guestZone } from '../services/order/guest';
 import { guestPhone } from '../utils/guestCheckout.mjs';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  View, TextInput, Alert,
+  View, Alert,
   Text,
   StyleSheet,
   Pressable,
@@ -165,7 +166,7 @@ export default function CheckoutStep1() {
         rightContent="စုစုပေါင်း အဆင့် ၄ ဆင့်"
       />
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={styles.content} showsVerticalScrollIndicator={false}>
         {/* Important Information Section */}
         <View style={styles.importantInfoSection}>
           <View style={styles.sectionTitleContainer}>
@@ -185,6 +186,13 @@ export default function CheckoutStep1() {
         )}
 
         {/* Contact Information */}
+        {!user ? (
+          <GuestCheckoutForm
+            values={{ name, phone }}
+            busy={isNavigating}
+            onChange={(field, value) => (field === 'name' ? setName : setPhone)(value)}
+          />
+        ) : (
         <View style={styles.contactSection}>
           <Text style={styles.subsectionTitle}>ဆက်သွယ်ရန်</Text>
           <View style={styles.contactCards}>
@@ -204,9 +212,7 @@ export default function CheckoutStep1() {
                     />
                     <Text style={styles.contactLabel}>နာမည်</Text>
                   </View>
-                  {user ? <Text style={styles.contactValue}>{user.userName}</Text> :
-                    <TextInput style={[styles.contactValue, { padding: 0 }]} accessibilityLabel="နာမည်"
-                      value={name} maxLength={80} placeholder="အမည် ဖြည့်ပါ" onChangeText={setName} />}
+                  <Text style={styles.contactValue}>{user.userName}</Text>
                 </View>
                 <View style={styles.contactCard}>
                   <View style={styles.contactCardHeader}>
@@ -217,15 +223,14 @@ export default function CheckoutStep1() {
                     />
                     <Text style={styles.contactLabel}>ဖုန်းနံပါတ်</Text>
                   </View>
-                  {user ? <Text style={styles.contactValue}>{user.phoneNumber}</Text> :
-                    <TextInput style={[styles.contactValue, { padding: 0 }]} accessibilityLabel="ဖုန်းနံပါတ်"
-                      value={phone} maxLength={30} keyboardType="phone-pad" placeholder="09…" onChangeText={setPhone} />}
+                  <Text style={styles.contactValue}>{user.phoneNumber}</Text>
                 </View>
               </>
             )}
           </View>
         </View>
 
+        )}
         {/* Delivery Address */}
         <View style={styles.deliverySection}>
           <View style={styles.deliveryHeader}>
